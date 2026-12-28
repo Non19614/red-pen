@@ -1,0 +1,19 @@
+# What Red Pen does not do
+
+**It does not give marks, and it does not prove cheating.** "Ask them this" gives a teacher a question to ask. What the answer means is up to the teacher. AI wrote both the question and the answer, and it can be wrong: 1 of 27 was misleading when we checked ([QUESTIONS.md](QUESTIONS.md)).
+
+**It misses things.** In our test it found the bug the student later fixed in 8 of 10 projects, not in all of them. When it finds nothing, the page says "Nothing wrong seen". That is not the same as "nothing is wrong".
+
+**The test is small.** 10 projects, one run, and one judge: Claude, the AI that also helped build Red Pen, and which had read the fixes. The pass marks were written before the run. Of 37 problems reported, 1 was wrong and 2 more can be argued about. The numbers belong to the version tested on 28 December 2026. The part that plans the checks was changed afterwards, and the test was not run again.
+
+**The memory is a small help so far.** Our first check of it failed. In the second, a problem from an earlier student led Red Pen to one its own list had missed in 1 of 2 projects. Two projects cannot show that memory makes it better in general ([PASS-MEMORY.md](PASS-MEMORY.md)).
+
+**It works with web pages only.** The project must be public on GitHub and must open in a browser: plain HTML, or a build made with npm. It cannot use projects that need a sign-in, a database or their own server.
+
+**The lab is locked, not sealed.** Student code cannot reach ordinary websites, but it can reach package stores and a few addresses that serve web libraries, because many projects need them. The lab's own program runs on the same Sprite as the student's code, so a determined student could tamper with it while their own project is being used. It could spoil their own result. It would find no keys there, and the lab is wiped before the next student.
+
+**Wiping depends on Sprites.** Red Pen puts the lab back to a saved copy. If that fails, it stops instead of carrying on with a dirty lab.
+
+**One project at a time.** Marking took between 24 seconds and 7 minutes for each project so far.
+
+**Only replays are free.** Marking a new project uses AI credit, about 10 to 20 cents. That is why adding one needs a code.

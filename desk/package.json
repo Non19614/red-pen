@@ -1,0 +1,1 @@
+{ "name": "red-pen-desk", "private": true, "type": "module", "scripts": { "mark": "tsx agent.ts", "check": "tsx check.ts" }, "dependencies": { "tsx": "^4.20.0" } }

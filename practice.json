@@ -1,0 +1,17 @@
+[
+ {
+  "id": "cv1",
+  "repo": "CTSDM/odin-cv-application",
+  "sha": "83fcbc329d6e323ccc861aacdd24d5c9f70bf8f2"
+ },
+ {
+  "id": "cart1",
+  "repo": "sisonj3/odin-shopping-cart",
+  "sha": "f4302639119fa3c970e739e4f42e1bba6ab50e9d"
+ },
+ {
+  "id": "rps1",
+  "repo": "AlperSoz/odin-rps",
+  "sha": "e53ae7437c514e74bf6fe3fdc23e2b3077cc5075"
+ }
+]

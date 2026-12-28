@@ -1,0 +1,195 @@
+// Red Pen's front desk: takes GitHub links, marks them one at a time, watches for new versions, and serves the teacher's page.
+import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import path from 'node:path';
+import { takeJudgeUse, whoIs, type Who } from './access.js';
+import { sharedMistakes } from './class.js';
+import { drill, lastDrill, saveDrill } from './drill.js';
+import { latest, readLink } from './github.js';
+import { mark } from './mark.js';
+import { recheck } from './recheck.js';
+import { replay } from './replay.js';
+import { cleanLab } from './reset.js';
+import { all, load, note, readClip, save, slug, stage } from './store.js';
+import type { Submission } from './types.js';
+
+const PORT = Number(process.env.PORT ?? 8080);
+const PAGE = process.env.PAGE_DIR ?? '../page';
+const REPLAYS_AN_HOUR = Number(process.env.REPLAYS_AN_HOUR ?? 30);
+const WATCH_MINUTES = Number(process.env.WATCH_MINUTES ?? 5);
+
+// One project at a time: there is one lab.
+const DRILL = '*drill';
+const waiting: string[] = [];
+let working = false;
+function queue(id: string): void {
+  if (!waiting.includes(id)) waiting.push(id);
+  void work();
+}
+async function work(): Promise<void> {
+  if (working) return;
+  working = true;
+  for (let id = waiting.shift(); id; id = waiting.shift()) {
+    if (id === DRILL) { await drill(); continue; }
+    const [submission, finding] = id.split('/');
+    const s = load(submission);
+    if (s) await (finding ? replay(s, finding) : handle(s));
+  }
+  working = false;
+}
+async function handle(s: Submission): Promise<void> {
+  const before = s.sha;
+  const marked = s.tried !== undefined;
+  s.state = 'marking';
+  s.why = undefined;
+  s.progress = undefined;
+  s.picture = undefined;
+  s.tries = [];
+  stage(s, 'cleaning');
+  try {
+    if (await cleanLab()) note(s, 'Opened a clean lab');
+    const sha = await latest(s);
+    if (marked) await recheck(s, sha);
+    else {
+      Object.assign(s, { sha, findings: [], unfilmed: [] });
+      await mark(s, sharedMistakes(all()).map((m) => m.mistake));
+    }
+    s.state = 'done';
+    note(s, 'Done');
+  } catch (e) {
+    s.state = 'failed';
+    s.why = (e as Error).message;
+    if (marked) s.sha = before;
+    note(s, `Stopped: ${s.why}`);
+  }
+}
+/** Looks for new versions, so a student's fix is re-checked without anyone asking. */
+async function watch(): Promise<void> {
+  for (const s of all()) {
+    if (s.guest || s.state !== 'done' || !s.findings.some((f) => f.status !== 'fixed')) continue;
+    const sha = await latest(s).catch(() => s.sha);
+    if (sha !== s.sha) again(s);
+  }
+}
+
+/** Anyone may ask for a replay: it uses no AI. A limit keeps the lab free for marking. */
+const asked: number[] = [];
+function takeTurn(): void {
+  const hourAgo = Date.now() - 3_600_000;
+  while (asked[0] < hourAgo) asked.shift();
+  if (asked.length >= REPLAYS_AN_HOUR) throw new Error('The lab has been asked many times this hour. Please try again later.');
+  asked.push(Date.now());
+}
+/** Also free of AI, so anyone may ask for it. */
+function askDrill() {
+  const d = lastDrill();
+  if (d?.state === 'waiting' || d?.state === 'running') return d;
+  takeTurn();
+  const next = saveDrill({ state: 'waiting', now: undefined, why: undefined, attempts: [] });
+  queue(DRILL);
+  return next;
+}
+function askReplay(s: Submission, id: string): Submission {
+  const f = s.findings.find((x) => x.id === id);
+  if (!f) throw new Error('Not found');
+  if (s.state !== 'done') throw new Error('Red Pen is still working on this project. Try again when it is done.');
+  if (f.replay?.state === 'waiting' || f.replay?.state === 'running') return s;
+  takeTurn();
+  f.replay = { state: 'waiting', at: new Date().toISOString() };
+  save(s);
+  queue(`${s.id}/${f.id}`);
+  return s;
+}
+
+function again(s: Submission): Submission {
+  if (s.state === 'marking' || s.state === 'waiting') return s;
+  s.state = 'waiting';
+  queue(save(s).id);
+  return s;
+}
+async function add(who: Who, student: string, link: string): Promise<Submission> {
+  const typed = student.trim().slice(0, 50);
+  if (!typed) throw new Error("Please write the student's name");
+  const guest = who === 'judge';
+  const name = guest ? `Guest: ${typed}` : typed; // never mixed up with the teacher's own students
+  const { repo, ref } = readLink(link);
+  const same = all().find((s) => s.repo.toLowerCase() === repo.toLowerCase() && s.student.toLowerCase() === name.toLowerCase());
+  if (same) {
+    if (guest) return same; // a judge pays for new projects only
+    // The same student sent another version of the same project: check the old problems on it.
+    if (same.state !== 'marking') same.ref = ref;
+    return again(same);
+  }
+  const sha = await latest({ repo, ref }); // a wrong link must not cost a judge one of their projects
+  if (guest) takeJudgeUse();
+  const s = save({ id: `${slug(name) || 'student'}-${randomUUID().slice(0, 6)}`, student: name, guest: guest || undefined, repo, ref, sha, addedAt: new Date().toISOString(), state: 'waiting', findings: [], unfilmed: [], fakes: [], usd: 0, log: [] });
+  queue(s.id);
+  return s;
+}
+
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
+const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'" };
+const json = (res: ServerResponse, status: number, body: unknown) => res.writeHead(status, { ...SAFE, 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
+
+/** Sends a file, or the part of it a video player asks for. */
+function send(req: IncomingMessage, res: ServerResponse, name: string, data: Buffer): void {
+  const head = { ...SAFE, 'content-type': TYPES[path.extname(name)] ?? 'application/octet-stream', 'accept-ranges': 'bytes' };
+  const m = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
+  if (!m || (!m[1] && !m[2])) { res.writeHead(200, { ...head, 'content-length': data.length }).end(data); return; }
+  const start = m[1] ? Number(m[1]) : Math.max(0, data.length - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), data.length - 1) : data.length - 1;
+  if (start > end) { res.writeHead(416, { 'content-range': `bytes */${data.length}` }).end(); return; }
+  res.writeHead(206, { ...head, 'content-range': `bytes ${start}-${end}/${data.length}`, 'content-length': end - start + 1 }).end(data.subarray(start, end + 1));
+}
+async function read(req: IncomingMessage): Promise<Record<string, unknown>> {
+  // Another website cannot send this kind of request on the teacher's behalf.
+  if (!req.headers['content-type']?.startsWith('application/json')) throw new Error('Expected JSON');
+  let t = '';
+  for await (const c of req) { t += c; if (t.length > 5000) throw new Error('Too long'); }
+  return JSON.parse(t || '{}');
+}
+createServer(async (req, res) => {
+  try {
+    const at = decodeURIComponent(new URL(req.url ?? '/', 'http://desk').pathname);
+    if (req.method === 'POST') {
+      const body = await read(req);
+      if (at === '/api/drill') return void json(res, 200, askDrill());
+      const wanted = at.match(/^\/api\/submissions\/([\w-]+)\/replay\/([\w-]+)$/);
+      if (wanted) {
+        const s = load(wanted[1]);
+        return void (s ? json(res, 200, askReplay(s, wanted[2])) : json(res, 404, { error: 'Not found' }));
+      }
+      const who = whoIs(String(req.headers['x-teacher-code'] ?? ''));
+      if (!who) return void json(res, 403, { error: 'This needs the teacher code or the judge code.' });
+      if (at === '/api/submissions') return void json(res, 200, await add(who, String(body.student ?? ''), String(body.link ?? '')));
+      if (who !== 'teacher') return void json(res, 403, { error: 'Only the teacher can do this.' });
+      const s = load(at.match(/^\/api\/submissions\/([\w-]+)\/again$/)?.[1] ?? '');
+      if (!s) return void json(res, 404, { error: 'Not found' });
+      return void json(res, 200, again(s));
+    }
+    if (at === '/health') return void json(res, 200, { ok: true });
+    if (at === '/api/submissions') return void json(res, 200, all().map(({ log, fakes, ...s }) => ({ ...s, latest: log.at(-1)?.text })));
+    if (at === '/api/drill') return void json(res, 200, lastDrill() ?? null);
+    if (at === '/api/class') return void json(res, 200, sharedMistakes(all()));
+    const s = load(at.match(/^\/(?:api\/submissions|clips)\/([\w-]+)/)?.[1] ?? '');
+    if (at.startsWith('/api/')) return void (s ? json(res, 200, s) : json(res, 404, { error: 'Not found' }));
+    if (at.startsWith('/clips/')) {
+      const names = s ? ['now.jpg', ...s.findings.flatMap((f) => [f.replay?.clip, ...f.looks.map((l) => l.clip)])] : [];
+      const name = names.find((n) => n && at === `/clips/${s!.id}/${n}`);
+      return void (s && name ? send(req, res, name, readClip(s, name)) : json(res, 404, { error: 'Not found' }));
+    }
+    const root = path.resolve(PAGE);
+    const file = path.resolve(root, `.${at === '/' ? '/index.html' : at}`);
+    if (!file.startsWith(root + path.sep) || !path.extname(file) || !existsSync(file)) return void json(res, 404, { error: 'Not found' });
+    send(req, res, file, readFileSync(file));
+  } catch (e) { json(res, 400, { error: (e as Error).message }); }
+}).listen(PORT, () => console.log(`Red Pen is ready on port ${PORT}`));
+
+// Carry on with anything that was cut off by a restart.
+for (const s of all()) {
+  if (s.state === 'waiting' || s.state === 'marking') queue(s.id);
+  for (const f of s.findings) if (f.replay?.state === 'waiting' || f.replay?.state === 'running') queue(`${s.id}/${f.id}`);
+}
+if (['waiting', 'running'].includes(lastDrill()?.state ?? '')) queue(DRILL);
+setInterval(() => void watch(), WATCH_MINUTES * 60_000);

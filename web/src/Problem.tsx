@@ -1,0 +1,83 @@
+// One problem, opened on the green board: what broke on the left, the clip taped up on the right.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Finding, Submission } from '../../desk/types.js';
+import { replay } from './api.js';
+import { Mark, Play } from './Pen.js';
+import { Spinner } from './Progress.js';
+import { go } from './route.js';
+import { noteForStudent, projectName } from './words.js';
+
+const TAKE = { broken: 'broken', fixed: 'fixed', unsure: 'not sure' } as const;
+
+export function Problem({ s, f, refresh }: { s: Submission; f: Finding; refresh: () => void }) {
+  const clips = f.looks.map((look, i) => ({ name: look.clip, label: i === 0 ? 'First time' : `After fix ${f.looks.length > 2 ? i : ''}`.trim(), kind: look.status })).filter((c) => c.name);
+  const live = f.replay?.state === 'done' && f.replay.clip ? { name: f.replay.clip, label: 'Just now', kind: f.status } : undefined;
+  const takes = live ? [...clips, live] : clips;
+  const newest = takes.at(-1)?.name;
+  const [chosen, choose] = useState(newest);
+  const screen = useRef<HTMLDivElement>(null);
+  const [said, say] = useState('');
+  useEffect(() => choose(newest), [newest]);
+
+  const n = s.findings.indexOf(f);
+  const busy = f.replay?.state === 'waiting' || f.replay?.state === 'running';
+  const last = f.looks.at(-1);
+  const kept = f.looks.filter((l) => l.boxVersion).length;
+  const again = () => { say(''); replay(s.id, f.id).then(refresh, (e: Error) => say(e.message)); };
+  const copy = () => navigator.clipboard.writeText(noteForStudent(f)).then(() => say('Note copied'), () => say('Your browser did not allow copying'));
+  const watchAgain = () => { const v = screen.current?.querySelector('video'); if (v) { v.currentTime = 0; void v.play(); } };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const src = chosen && `/clips/${s.id}/${chosen}${chosen === live?.name ? `?at=${f.replay!.at}` : ''}`;
+
+  return (
+    <section class="board" id={`problem-${f.id}`} aria-label={f.title}>
+      <div class="board-words">
+        <h2 class={f.title.length > 72 ? 'long' : ''}>{f.title}</h2>
+        {f.status === 'fixed' && <p class="verdict">Fixed. {last?.note}</p>}
+        {f.status === 'unsure' && <p class="verdict">Not sure any more. The new version changed this part, so please look yourself.</p>}
+        <p>{f.note}</p>
+        <dl>
+          <div><dt>Should happen</dt><dd>{f.expected}</dd></div>
+          <div><dt>Where</dt><dd>{f.cause}</dd></div>
+          <div><dt>Hint</dt><dd>{f.hint}</dd></div>
+        </dl>
+        {f.question && (
+          <div class="ask">
+            <h3>Ask them this</h3>
+            <p>{f.question.ask}</p>
+            <details><summary>What to listen for</summary><p>{f.question.listenFor}</p><p>AI wrote this from their code. If a student says something else, look before you judge.</p></details>
+          </div>
+        )}
+        <div class="acts">
+          <button class="key red" disabled={busy || s.state !== 'done'} onClick={again}><span class="cap">{busy ? <Spinner /> : <Play />}</span>{busy ? (f.replay?.state === 'waiting' ? 'Waiting for the lab' : 'Clicking in a clean lab') : 'Do these clicks again now'}</button>
+          <button class="key glass" onClick={copy}>Copy note for student</button>
+        </div>
+        <p role="status" class="small">{said || (f.replay?.state === 'failed' ? f.replay.why : busy ? 'This takes about a minute. The new clip will play by itself.' : '')}</p>
+        {s.findings.length > 1 && <Ruler s={s} n={n} />}
+      </div>
+      <figure class="taped">
+        <span class="tape" aria-hidden="true" />
+        <div class="photo" ref={screen}>{src && <video key={src} src={src} muted autoPlay={!calm} playsInline preload="auto" onClick={watchAgain} aria-label={`Clip: ${f.title}`} />}</div>
+        <figcaption>
+          <span>{s.student}, {projectName(s)}</span>
+          <span class="takes">
+            {takes.length > 1 && takes.map((t) => <button key={t.name} aria-pressed={t.name === chosen} aria-label={`${t.label}, ${TAKE[t.kind]}`} onClick={() => choose(t.name)}>{t.label}<Mark kind={t.kind} /></button>)}
+            <button onClick={watchAgain}><Play />Play again</button>
+            {document.fullscreenEnabled && <button onClick={() => void screen.current?.requestFullscreen()}>Full screen</button>}
+          </span>
+        </figcaption>
+        {kept > 0 && <p class="kept">{kept === 1 ? 'Kept in Box' : `Kept in Box, versions 1 to ${kept}`}</p>}
+      </figure>
+    </section>
+  );
+}
+
+/** Moves between this student's problems, like sliding along a ruler. */
+function Ruler({ s, n }: { s: Submission; n: number }) {
+  return (
+    <nav class="ruler" aria-label="This student's problems">
+      <p><b>{String(n + 1).padStart(2, '0')}</b> of {s.findings.length}</p>
+      <ol>{s.findings.map((f, i) => <li key={f.id}><a href={`#${s.id}/${f.id}`} class={f.status} aria-current={i === n ? 'true' : undefined} aria-label={`Problem ${i + 1}, ${TAKE[f.status]}: ${f.title}`} onClick={(e) => { e.preventDefault(); go(`${s.id}/${f.id}`); }} /></li>)}</ol>
+    </nav>
+  );
+}

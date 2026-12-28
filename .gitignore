@@ -1,0 +1,9 @@
+node_modules
+teacher-code.txt
+judge-code.txt
+data
+spent.json
+*.tgz
+.env*
+.DS_Store
+old

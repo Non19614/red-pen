@@ -1,0 +1,93 @@
+# Red Pen
+
+**Red Pen uses every student's project until it breaks, then gives the teacher a short clip of the problem and a note to send back.**
+
+I teach students how to code online. I told a student to build a maze game in JavaScript, and the student used ChatGPT. When I asked for an explanation of how the code works, the answer was that ChatGPT said to do it like this. Then the student went silent and couldn't explain the logic. I had to walk them through it again until they understood how it works.
+
+What annoys me most is how long I spend going through students' code one by one, getting their projects to run, chasing errors they could have caught themselves, and writing the same feedback again and again. It's even worse when the code works but the student can't explain it.
+
+So I built an agent that does those parts, and tells me what to ask when we talk.
+
+| What takes my time | What Red Pen does |
+|---|---|
+| Getting each project to run | Builds and opens it on a separate computer |
+| Finding errors they could have caught | Clicks and types like a real person, and films what breaks |
+| Writing the same feedback again | Writes a note I can copy, and shows which students made the same mistake |
+| Checking if they really fixed it | Notices when they push, repeats the same clicks, and turns ✗ into ✓ |
+| Code that works but can't be explained | Gives me one question to ask about their own code, and what to listen for |
+
+## Try it
+
+**Live page:** https://red-pen-desk-caope.sprites.app
+
+1. Open a problem and watch the clip.
+2. Press **Do these clicks again now**. Red Pen opens the student's project and repeats the same clicks while you wait. No AI is used, so it's free.
+3. Go to the bottom and press **Let a cheat try now**. A cheating project really tries to get out of the lab, and you see what happened.
+
+The projects on the page are public beginner projects from GitHub, some in an older version. Their authors may have improved them since.
+
+## Does it work?
+
+**On 10 random student projects it had never seen, Red Pen found the same bug the student later fixed in 8 of them, for about 20 cents each.**
+
+The pass marks were written before the run ([PASS-AGENT-2.md](PASS-AGENT-2.md)). The result, with the misses, is in [RESULT-2.md](RESULT-2.md), and the 10 projects are in [test.json](test.json). That test used the first version of the agent, [desk/agent.ts](desk/agent.ts), which is kept here so it can be run again on your own Sprites: `LIMIT_USD=5 ./run.sh test`. It uses AI credit, and AI answers differ a little each time.
+
+What went wrong along the way is written down too: [the first check of its memory failed](PASS-MEMORY.md), and [1 of its 27 questions for students was misleading](QUESTIONS.md).
+
+## How it works
+
+```
+ student's GitHub link
+          |
+   red-pen-desk  ----- OpenRouter (thinks), Pinecone (remembers), Box (keeps clips)
+   holds the connectors, never runs student code
+          |
+          |  "open this project, press these buttons, film it"
+          v
+   red-pen-lab
+   runs student code, has no keys, wiped before the next student
+```
+
+**Two Sprites.** Student code is code from a stranger, and some of it is broken. It never runs on the computer that can use my accounts.
+
+- `red-pen-desk` reads the code, decides what to try, and judges what happened. It reaches OpenRouter, Pinecone and Box through Sprites connectors, so no key is stored on it.
+- `red-pen-lab` has a real browser. It has no connectors, and it can only reach package stores and a few addresses that serve web libraries. After each student it is put back to a clean checkpoint.
+- One grant lets the desk ask the lab to use a project. Another lets the desk wipe the lab. Nothing goes the other way.
+
+**A problem must happen twice.** Red Pen tries every check two times. If it can't make the problem happen and film it, it doesn't report it.
+
+**Pinecone remembers ways to break things.** It keeps the clicks that broke earlier projects, with no student names. When a similar project comes in, Red Pen tries those clicks on it.
+
+**Box keeps the proof.** Every student has a folder. When a fix is pushed, the new clip becomes a new version of the same file, so before and after stay together.
+
+**There is a spending limit.** The desk counts the cost of every AI call and stops at the limit, even after a restart.
+
+## Run the tests
+
+You need Node 22 or newer. No keys and no cost:
+
+```
+git clone https://github.com/Non19614/red-pen.git
+cd red-pen
+./test.sh
+```
+
+It goes through the whole journey with a real browser: a problem is found, filmed and remembered, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone and Box are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
+
+## Set up your own
+
+You need the [Fly.io CLI](https://fly.io/docs/flyctl/install/) with Sprites. Add OpenRouter, Pinecone and Box as connectors, and limit them to Sprites whose name starts with `red-pen-desk`. Then:
+
+```
+./setup.sh         # makes the two Sprites and locks the lab
+./tools-check.sh   # makes the Pinecone index and the Box folder
+./deploy.sh        # puts the page live and makes your teacher code
+```
+
+## Limits
+
+Read [LIMITS.md](LIMITS.md). The short version: it helps a teacher look, it does not give marks, and it misses things.
+
+## Made with
+
+Built during Fly.io Hack-mas 2026, with Claude as my coding partner. The page follows the layout of [Primer](https://www.framer.com/marketplace/templates/online-course/), a free Framer template, rebuilt in our own code with our own words and pictures. Fonts: Young Serif, Albert Sans and Azeret Mono, under the [Open Font License](web/licenses). Code: [MIT](LICENSE).

@@ -1,0 +1,19 @@
+{
+  "name": "red-pen-page",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.tsx --bundle --minify --format=esm --jsx=automatic --jsx-import-source=preact --loader:.woff2=file --asset-names=[name] --outfile=../page/app.js && cp src/index.html src/icon.svg ../page/",
+    "check": "tsc -p ."
+  },
+  "dependencies": {
+    "preact": "^10.24.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/albert-sans": "^6.0.0",
+    "@fontsource-variable/azeret-mono": "^6.0.1",
+    "@fontsource/young-serif": "^6.0.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,0 +1,40 @@
+export type Step = { do: string; css?: string; text?: string; n?: number; value?: string; keys?: string[]; ms?: number; path?: string };
+export type Show = { css?: string; text?: string; n?: number };
+export type Film = { title: string; show?: Show; console?: boolean; zoom?: number; good?: boolean };
+export type Fake = { url: string; body: unknown };
+
+/** What the lab saw while using a project. */
+export type Use = {
+  ok: boolean; failed?: string; trail: string[]; text: string; elements: string[]; popups: string[]; popupCount: number; cancelled: number;
+  hidden: string[]; errors: string[]; blocked: string[]; asked: string[]; faked: string[]; shot: string; clip: string; seconds: number;
+};
+export type Opened = { ok: boolean; how: string; log: string; files: { path: string; text: string }[] };
+
+/** One thing Red Pen tries, as the teacher sees it live. */
+export type Try = { text: string; state: 'next' | 'trying' | 'checking' | 'broke' | 'same' | 'fine' | 'redo' | 'fixed' | 'unsure'; memory?: boolean };
+/** The same clicks done again because someone pressed the button. No AI is used. */
+export type Replay = { state: 'waiting' | 'running' | 'done' | 'failed'; at: string; clip?: string; why?: string };
+
+/** Where Red Pen is in its work, so the page can always say what is happening. */
+export type Stage = 'cleaning' | 'reading' | 'trying' | 'judging' | 'filming';
+export type Progress = { stage: Stage; since: string; startedAt: string; done?: number; of?: number };
+
+export type Status = 'broken' | 'fixed' | 'unsure';
+/** One look at a problem, at one version of the student's work. */
+export type Look = { sha: string; at: string; status: Status; clip?: string; note?: string; boxVersion?: string };
+/** A question for a talk with the student. It helps the teacher hear if they understand their code. It proves nothing by itself. */
+export type Question = { ask: string; listenFor: string };
+export type Finding = {
+  id: string; title: string; note: string; cause: string; hint: string; expected: string; steps: Step[]; seed: number; show?: Show; console?: boolean; zoom?: number;
+  status: Status; looks: Look[]; mistake?: string; boxFile?: string; /** the earlier break that made Red Pen try this */ remembered?: string;
+  replay?: Replay;
+  question?: Question;
+};
+export type Submission = {
+  id: string; student: string; /** added with the judge code */ guest?: boolean; repo: string; /** the branch or version in the link, if it named one */ ref?: string; sha: string; addedAt: string; state: 'waiting' | 'marking' | 'done' | 'failed'; why?: string;
+  about?: string; opened?: string; tried?: number; fromMemory?: number; findings: Finding[]; unfilmed: string[]; fakes: Fake[]; tries?: Try[]; progress?: Progress; picture?: string; usd: number; log: { at: string; text: string }[];
+};
+
+/** What the cheating project tried, and how it went. */
+export type Attempt = { what: string; result: 'stopped' | 'got in' | 'not sure'; detail: string };
+export type Drill = { state: 'waiting' | 'running' | 'done' | 'failed'; at: string; now?: string; why?: string; attempts: Attempt[] };

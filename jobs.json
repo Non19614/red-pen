@@ -1,0 +1,52 @@
+[
+ {
+  "id": "quiz1",
+  "repo": "Mohamedaliabdikarim/quiz-game",
+  "sha": "8fe2b0155cf6e850f7825645a872a82e2a652c33"
+ },
+ {
+  "id": "library1",
+  "repo": "Plasticomega/Library",
+  "sha": "6e3735971a63bf64da7c6e6b21ce319b2541de61"
+ },
+ {
+  "id": "cv1",
+  "repo": "CTSDM/odin-cv-application",
+  "sha": "83fcbc329d6e323ccc861aacdd24d5c9f70bf8f2"
+ },
+ {
+  "id": "cart1",
+  "repo": "sisonj3/odin-shopping-cart",
+  "sha": "f4302639119fa3c970e739e4f42e1bba6ab50e9d"
+ },
+ {
+  "id": "etch1",
+  "repo": "BruggerA1/etch-a-sketch",
+  "sha": "88ba31cf6ece99853ba93982ac4f2c940a4f4d74"
+ },
+ {
+  "id": "memory1",
+  "repo": "sinskiy/odin-memory-card",
+  "sha": "77749ac49aa167613eafb64fae08b8652721c174"
+ },
+ {
+  "id": "hangman1",
+  "repo": "nuflakbrr/react-hangman",
+  "sha": "19c457ffe2d388325f07e535ed284c60786b62b1"
+ },
+ {
+  "id": "rps1",
+  "repo": "AlperSoz/odin-rps",
+  "sha": "e53ae7437c514e74bf6fe3fdc23e2b3077cc5075"
+ },
+ {
+  "id": "calculator1",
+  "repo": "karulll/calculator",
+  "sha": "e119e1662b6bc6b0bc9c4cea110ccb82fc156991"
+ },
+ {
+  "id": "battleship1",
+  "repo": "agentjesse/odin-battleship",
+  "sha": "2c8c1cb4dbe03d081e002baee0aaf684edac5def"
+ }
+]

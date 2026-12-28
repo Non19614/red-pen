@@ -1,0 +1,25 @@
+/* Measured from the Primer template at 1200 px. See docs/design/system.md. Its orange became a red pen. */
+:root {
+  --paper: #edebe5;
+  --card: #f4f1ea;
+  --white: #ffffff;
+  --ink: #17150f;
+  --ink-2: #434039;
+  --ink-3: #5f5b52;
+  --board: #1e3a32;
+  --on-board: #e6ebe8;
+  --on-board-2: #bdcac5;
+  --blush: #f7c8bf;
+  --pen: #c91f2c;
+  --pen-bright: #e5343f;
+  --pencil: rgb(23 21 15 / .42);
+  --hair: rgb(23 21 15 / .16);
+  --serif: 'Young Serif', Georgia, serif;
+  --sans: 'Albert Sans', system-ui, sans-serif;
+  --mono: 'Azeret Mono', ui-monospace, monospace;
+  --gutter: 56px;
+  --card-corner: 20px;
+  --photo-corner: 12px;
+  --control-corner: 12px;
+  --lift: 0 30px 60px -34px rgb(0 0 0 / .65), 0 2px 0 0 rgb(23 21 15 / .06);
+}

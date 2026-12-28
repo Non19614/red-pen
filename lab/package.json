@@ -1,0 +1,1 @@
+{"name":"red-pen-lab","private":true,"type":"module","scripts":{"start":"tsx worker.ts"},"dependencies":{"@ffmpeg-installer/ffmpeg":"^1.1.0","playwright":"1.63.0","tsx":"^4.20.0"}}

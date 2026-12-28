@@ -1,0 +1,32 @@
+[
+ {
+  "id": "library1",
+  "about": "A small library page that shows book cards, lets you add books through a pop-up form, and lets you toggle whether each book has been read.",
+  "code": "read pages querySelector author newBook addBookToLibrary element createElement appendChild bookname bookpages bookread bookauthor form myLibrary displayBook textContent addEventListener click dialog submitBtn Book john cool sigma cards classList checkRead addbook resetInput"
+ },
+ {
+  "id": "cv1",
+  "about": "A CV generator where the user edits personal details, work experience and education, sees a live preview and prints it.",
+  "code": "onClick button input onChange placeholder expInfo dates title info useState label formProps data experience classStatus setDateState form pair Accordion currentTarget span career date react Preview institution education Experience infoState styles"
+ },
+ {
+  "id": "cart1",
+  "about": "A small React shop with Home and Shop pages that loads five products from fakestoreapi.com and keeps an item count for the cart in the navigation bar.",
+  "code": "amount Home Shop react router products response components Navigation Link Product callbackFuntion button Page product useState prodArr title image error cartAmount React path element cartFunction event Outlet then console setCartAmount"
+ },
+ {
+  "id": "etch1",
+  "about": "A browser drawing grid (Etch-a-Sketch style) with pencil, paint and eraser brushes, shade and rainbow modes, a colour picker, a grid size slider and a reset button.",
+  "code": "grid currentState toggle enabled cell getElementById paintMode classList addEventListener color checked click mode gridSlider init colorObj radioChecked remove updateMode updateColor gridCells fillGrid style sliderRange brushRadio target container shadeCheckbox rainbowCheckbox radio"
+ },
+ {
+  "id": "rps1",
+  "about": "A rock paper scissors game played over five rounds through pop-up prompts, with the final result written to the browser console.",
+  "code": "humanScore rounds choice computerScore amountTied computerChoice humanChoice rock scissors paper tied console lost getHumanChoice Logic playGame playRound game getComputerChoice both computer human loss prompt Pick toLowerCase Math random"
+ },
+ {
+  "id": "calculator1",
+  "about": "A browser calculator with a two-line display, four operators, clear and backspace buttons, and keyboard support.",
+  "code": "number currentDisplay querySelector operator addListener element break operationDisplay flag workingOperator case textContent console updateCalcTextDisplay result currentValue parseFloat logValues numberStr classList active calcDisplay btnDivide btnMultiply btnSubtract btnAdd equals addOperatorListener addEventListener updateResultValues"
+ }
+]

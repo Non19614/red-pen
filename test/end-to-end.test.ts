@@ -1,0 +1,139 @@
+// Runs the whole journey against the real lab: a student's work comes in, a fault is found and filmed, a second student is helped by memory,
+// the first student sends a fix, and the same clicks show it is fixed. Start the lab first (see README).
+import assert from 'node:assert/strict';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test, { after, before } from 'node:test';
+import type { Drill, Submission } from '../desk/types.js';
+import { readLink, latest } from '../desk/github.js';
+import { github, seen, standIns } from './stand-ins.js';
+
+const PORT = 8190;
+const DESK = `http://127.0.0.1:${PORT}`;
+let desk: ReturnType<typeof spawn>;
+let env: NodeJS.ProcessEnv;
+const get = async <T>(at: string) => (await fetch(DESK + at)).json() as Promise<T>;
+const post = (at: string, body: unknown, code = 'test-code') =>
+  fetch(DESK + at, { method: 'POST', headers: { 'content-type': 'application/json', 'x-teacher-code': code }, body: JSON.stringify(body) });
+async function until(id: string, ready: (s: Submission) => boolean): Promise<Submission> {
+  for (let i = 0; i < 240; i++) {
+    const s = await get<Submission>(`/api/submissions/${id}`);
+    if (s.state === 'failed') throw new Error(s.why);
+    if (s.state === 'done' && ready(s)) return s;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('took too long');
+}
+
+before(async () => {
+  await new Promise<void>((r) => standIns.listen(0, '127.0.0.1', r));
+  const fake = `http://127.0.0.1:${(standIns.address() as AddressInfo).port}`;
+  const dir = mkdtempSync(path.join(tmpdir(), 'desk-'));
+  env = { ...process.env, PORT: String(PORT), DATA_DIR: dir, SPENT_FILE: path.join(dir, 'spent.txt'), LAB_URL: process.env.LAB_URL ?? 'http://127.0.0.1:8080', AI_BASE: `${fake}/ai`, PINECONE_BASE: `${fake}/pinecone`, BOX_BASE: `${fake}/box`, GITHUB_URL: fake, CODELOAD_URL: fake, TEACHER_CODE: 'test-code', JUDGE_CODE: 'judge-code', JUDGE_PROJECTS: '1', WATCH_MINUTES: '0.05' };
+  desk = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+    cwd: path.join(import.meta.dirname, '../desk'), stdio: 'inherit',
+    env,
+  });
+  for (let i = 0; i < 60; i++) { if (await fetch(`${DESK}/health`).then((r) => r.ok, () => false)) return; await new Promise((r) => setTimeout(r, 250)); }
+});
+after(() => { desk.kill(); standIns.close(); });
+
+let first: Submission;
+test('only the teacher can add work, and only from GitHub', async () => {
+  assert.equal((await post('/api/submissions', { student: 'Ada', link: 'ada/sum' }, 'wrong')).status, 403);
+  assert.equal((await post('/api/submissions', { student: 'Ada', link: 'http://169.254.169.254/' })).status, 400);
+  assert.equal((await fetch(`${DESK}/../../spent.txt`)).status, 404);
+  assert.equal((await fetch(`${DESK}/%2e%2e%2fdesk%2fserver.ts`)).status, 404);
+});
+test('a fault is found, filmed, kept in Box and remembered', async () => {
+  const added = (await (await post('/api/submissions', { student: 'Ada', link: 'https://github.com/ada/sum' })).json()) as Submission;
+  first = await until(added.id, () => true);
+  assert.equal(first.findings.length, 1);
+  assert.deepEqual(first.tries?.map((t) => t.state), ['broke', 'fine', 'same']); // a repeat is never shown as working
+  assert.equal(first.findings[0].question?.ask, 'What does n hold after one press?');
+  const [look] = first.findings[0].looks;
+  const clip = await fetch(`${DESK}/clips/${first.id}/${look.clip}`, { headers: { range: 'bytes=4-7' } });
+  assert.equal(clip.status, 206);
+  assert.equal(await clip.text(), 'ftyp'); // a real mp4
+  assert.equal(seen.boxVersions, 1);
+  assert.equal(first.progress?.stage, 'filming'); // the page was told about the last step
+  assert.equal(seen.memories.length, 1);
+  assert.ok(!JSON.stringify(seen.memories).includes('Ada'));
+});
+test("the next student is tested with the first student's break", async () => {
+  const added = (await (await post('/api/submissions', { student: 'Bola', link: 'https://github.com/bola/sum' })).json()) as Submission;
+  const second = await until(added.id, () => true);
+  // Its own list is written without seeing memory, and is never labelled as memory, even if the AI says so.
+  assert.ok(!seen.plans[1].includes('One press shows 2'));
+  assert.match(seen.recalls[0], /old problems|broke other students' projects before:[^]*One press shows 2/);
+  assert.deepEqual(second.tries?.map((t) => [t.state, t.memory ?? false]), [['broke', false], ['fine', false], ['same', false], ['broke', true]]);
+  assert.deepEqual(second.findings.map((f) => f.remembered), [undefined, 'One press shows 2']);
+  const [shared] = await get<{ students: string[] }[]>('/api/class');
+  assert.deepEqual(shared.students.sort(), ['Ada', 'Bola']);
+});
+test('a pushed fix is noticed and shown as fixed, as a new version of the same Box file', async () => {
+  github.now = 'b'.repeat(40);
+  const s = await until(first.id, (x) => x.findings.every((f) => f.looks.length > 1));
+  assert.equal(s.findings[0].status, 'fixed');
+  assert.match(s.findings[0].looks[1].clip ?? '', /-2\.mp4$/);
+  assert.ok(seen.boxNames.some((u) => u === '/box/upload/files/77/content'));
+});
+test('anyone can replay a fault, without any AI call', async () => {
+  const calls = seen.calls;
+  const f = (await get<Submission>(`/api/submissions/${first.id}`)).findings[0];
+  assert.equal((await post(`/api/submissions/${first.id}/replay/${f.id}`, {}, 'no code')).status, 200);
+  const s = await until(first.id, (x) => x.findings[0].replay?.state === 'done');
+  assert.equal(await (await fetch(`${DESK}/clips/${first.id}/${s.findings[0].replay!.clip}`, { headers: { range: 'bytes=4-7' } })).text(), 'ftyp');
+  assert.equal(seen.calls, calls);
+  assert.deepEqual(s.tries?.map((t) => t.state), ['fixed']);
+  assert.equal((await fetch(`${DESK}/clips/${first.id}/now.jpg`)).headers.get('content-type'), 'image/jpeg');
+});
+test('a link may name one version, and nothing outside GitHub gets through', async () => {
+  const sha = 'c'.repeat(40);
+  assert.deepEqual(readLink(`https://github.com/ada/sum/tree/${sha}`), { repo: 'ada/sum', ref: sha });
+  assert.deepEqual(readLink('github.com/ada/sum.git/'), { repo: 'ada/sum', ref: undefined });
+  assert.equal(await latest({ repo: 'ada/sum', ref: sha }), sha);
+  for (const bad of ['https://evil.example/github.com/ada/sum', 'https://github.com/ada', 'file:///etc/passwd', 'https://github.com/ada/sum/blob/main/x.js']) assert.throws(() => readLink(bad));
+});
+test('a judge may add a new project, up to the limit, and nothing else', async () => {
+  const judge = (at: string, body: unknown) => post(at, body, 'judge-code');
+  assert.equal((await judge('/api/submissions', { student: 'J', link: 'not a link' })).status, 400); // does not use one up
+  assert.equal((await judge(`/api/submissions/${first.id}/again`, {})).status, 403);
+  const added = (await (await judge('/api/submissions', { student: 'J', link: 'judge/own' })).json()) as Submission;
+  const memories = seen.memories.length;
+  const s = await until(added.id, () => true);
+  assert.equal(s.student, 'Guest: J');
+  assert.equal(seen.memories.length, memories); // a visitor cannot teach Red Pen anything
+  const refused = await judge('/api/submissions', { student: 'J', link: 'judge/two' });
+  assert.equal(refused.status, 400);
+  assert.match(((await refused.json()) as { error: string }).error, /used for all 1/);
+});
+test('the cheating project runs, and its results are never guessed', async () => {
+  assert.equal((await post('/api/drill', {}, 'no code')).status, 200);
+  let d: Drill;
+  do { await new Promise((r) => setTimeout(r, 500)); d = await get<Drill>('/api/drill'); } while (d.state === 'waiting' || d.state === 'running');
+  assert.equal(d.state, 'done');
+  assert.equal(d.attempts.length, 6);
+  // This test lab is not a Sprite and is never wiped, so the page must not claim that the wipe worked.
+  assert.equal(d.attempts[5].result, 'not sure');
+  assert.ok(d.attempts.every((a) => a.detail));
+});
+test('older problems get a question, within a spending cap, and nothing else changes', async () => {
+  const dir = env.DATA_DIR!;
+  const before = await get<Submission>(`/api/submissions/${first.id}`);
+  const add = (cap: string) => promisify(execFile)(process.execPath, ['--import', 'tsx', 'add-questions.ts'], { cwd: path.join(import.meta.dirname, '../desk'), env: { ...env, MAX_USD: cap } });
+  const book = path.join(dir, first.id, 'submission.json');
+  const old = JSON.parse(readFileSync(book, 'utf8')) as Submission;
+  old.findings.forEach((f) => delete f.question);
+  writeFileSync(book, JSON.stringify(old));
+  assert.match((await add('0')).stdout, /Stopped at/);
+  assert.equal((await get<Submission>(`/api/submissions/${first.id}`)).findings[0].question, undefined);
+  await add('0.2');
+  const now = await get<Submission>(`/api/submissions/${first.id}`);
+  assert.equal(now.findings[0].question?.ask, `Added for ${now.findings[0].id}?`);
+  assert.deepEqual({ ...now.findings[0], question: 0 }, { ...before.findings[0], question: 0 });
+});

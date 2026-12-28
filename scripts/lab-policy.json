@@ -1,0 +1,1 @@
+{"rules":[{"include":"package-registries"},{"domain":"cdn.jsdelivr.net","action":"allow"},{"domain":"unpkg.com","action":"allow"},{"domain":"cdnjs.cloudflare.com","action":"allow"},{"domain":"fonts.googleapis.com","action":"allow"},{"domain":"fonts.gstatic.com","action":"allow"}]}
