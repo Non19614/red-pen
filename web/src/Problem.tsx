@@ -27,6 +27,17 @@ export function Problem({ s, f, refresh }: { s: Submission; f: Finding; refresh:
   const copy = () => navigator.clipboard.writeText(noteForStudent(f)).then(() => say('Note copied'), () => say('Your browser did not allow copying'));
   const watchAgain = () => { const v = screen.current?.querySelector('video'); if (v) { v.currentTime = 0; void v.play(); } };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Bring the clip into view when a problem is opened, and again when a new clip is ready. On a small screen it sits above the button.
+  const taped = useRef<HTMLElement>(null);
+  const wasBusy = useRef(false);
+  const [fresh, setFresh] = useState(false);
+  const show = () => taped.current?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  useEffect(() => { setFresh(false); wasBusy.current = false; show(); }, [f.id]);
+  useEffect(() => {
+    if (busy) setFresh(false);
+    else if (wasBusy.current && live) { setFresh(true); show(); }
+    wasBusy.current = busy;
+  }, [busy]);
   const src = chosen && `/clips/${s.id}/${chosen}${chosen === live?.name ? `?at=${f.replay!.at}` : ''}`;
 
   return (
@@ -52,10 +63,10 @@ export function Problem({ s, f, refresh }: { s: Submission; f: Finding; refresh:
           <button class="key red" disabled={busy || s.state !== 'done'} onClick={again}><span class="cap">{busy ? <Spinner /> : <Play />}</span>{busy ? (f.replay?.state === 'waiting' ? 'Waiting for the lab' : 'Clicking in a clean lab') : 'Do these clicks again now'}</button>
           <button class="key glass" onClick={copy}>Copy note for student</button>
         </div>
-        <p role="status" class="small">{said || (f.replay?.state === 'failed' ? f.replay.why : busy ? 'This takes about a minute. The new clip will play by itself.' : '')}</p>
+        <p role="status" class="small">{said || (f.replay?.state === 'failed' ? f.replay.why : busy ? 'This takes about a minute. The new clip will play by itself.' : fresh ? 'Done. The new clip is called "Just now", and it is playing.' : '')}</p>
         {s.findings.length > 1 && <Ruler s={s} n={n} />}
       </div>
-      <figure class="taped">
+      <figure class="taped" ref={taped}>
         <span class="tape" aria-hidden="true" />
         <div class="photo" ref={screen}>{src && <video key={src} src={src} muted autoPlay={!calm} playsInline preload="auto" onClick={watchAgain} aria-label={`Clip: ${f.title}`} />}</div>
         <figcaption>
