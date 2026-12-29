@@ -17,7 +17,7 @@ So I built an agent that does those parts, and tells me what to ask when we talk
 | Getting each project to run | Builds and opens it on a separate computer |
 | Finding errors they could have caught | Clicks and types like a real person, and films what breaks |
 | Writing the same feedback again | Writes a note I can copy, and shows which students made the same mistake |
-| Checking if they really fixed it | Notices when they push, repeats the same clicks, and turns ✗ into ✓ |
+| Checking if they really fixed it | Notices when they push or add a new zip, repeats the same clicks, and turns ✗ into ✓ |
 | Code that works but can't be explained | Gives me one question to ask about their own code, and what to listen for |
 
 ## Try it
@@ -42,14 +42,14 @@ The pass marks were written before the run ([PASS-AGENT-2.md](PASS-AGENT-2.md)).
 
 The AI in that test, and on the live page, is Claude Sonnet 5.6, a paid model, through OpenRouter.
 
-**On the live page, all 27 problems happened again when we repeated the clicks.** The pass mark was 25, set before the run. See [REPEAT.md](REPEAT.md).
+**All 27 problems on the page at that time happened again when we repeated the clicks.** The pass mark was 25, set before the run. (Student 7 came later.) See [REPEAT.md](REPEAT.md).
 
 What went wrong along the way is written down too: [the first check of its memory failed](PASS-MEMORY.md), and [1 of its 27 questions for students was misleading](QUESTIONS.md).
 
 ## How it works
 
 ```
- student's GitHub link
+ GitHub link, or a zip in Box
           |
    red-pen-desk  ----- OpenRouter (thinks), Pinecone (remembers), Box (keeps clips)
    holds the connectors, never runs student code
