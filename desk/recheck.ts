@@ -51,6 +51,7 @@ export async function recheck(s: Submission, sha: string): Promise<void> {
     t.f.status = status;
     if (status === 'broken') Object.assign(t.f, { title, note: t.answer?.note || t.f.note }); // the same fault may look different in the new version
     t.f.replay = undefined;
+    t.f.together = undefined;
     lines[i].state = status === 'broken' ? 'broke' : status;
     t.f.looks.push({ sha, at: new Date().toISOString(), status, clip, note: t.answer?.note });
     if (filmed) await keepInBox(s, t.f, filmed.clip);

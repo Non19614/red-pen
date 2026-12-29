@@ -20,4 +20,5 @@ export const getClass = () => Promise.all([ask<Submission[]>('/api/submissions')
 export const addWork = (student: string, link: string) => ask<Submission>('/api/submissions', { student, link });
 export const markAgain = (id: string) => ask<Submission>(`/api/submissions/${id}/again`, {});
 export const startDrill = () => ask<Drill>('/api/drill', {});
+export const together = (id: string, finding: string) => ask<Submission>(`/api/submissions/${id}/together/${finding}`, {});
 export const replay = (id: string, finding: string) => ask<Submission>(`/api/submissions/${id}/replay/${finding}`, {});

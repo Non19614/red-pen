@@ -1,15 +1,16 @@
 // The rules Red Pen must never break, checked one by one. No browser, no keys, no AI, no cost: every address is answered here.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { beforeEach, describe, test } from 'node:test';
+import { after, beforeEach, describe, test } from 'node:test';
 import type { Finding, Submission, Use } from '../desk/types.js';
 
 const DIR = mkdtempSync(path.join(tmpdir(), 'rules-'));
 Object.assign(process.env, {
   DATA_DIR: path.join(DIR, 'data'), SPENT_FILE: path.join(DIR, 'spent.json'), LIMIT_USD: '1', TEACHER_CODE: 'teacher-code-1', JUDGE_CODE: 'judge-code-22', JUDGE_PROJECTS: '2',
-  GITHUB_URL: 'http://git', CODELOAD_URL: 'http://files', AI_BASE: 'http://ai', PINECONE_BASE: 'http://pine', BOX_BASE: 'http://box', LAB_URL: 'http://lab', LAB_RESET: 'true',
+  GITHUB_URL: 'http://git', CODELOAD_URL: 'http://files', AI_BASE: 'http://ai', PINECONE_BASE: 'http://pine', BOX_BASE: 'http://box', LAB_URL: 'http://lab', LAB_RESET: 'true v20', TWIN_URL: 'http://twin', TWIN_PAUSE: '0.01', API_SOCK: path.join(DIR, 'api.sock'),
 });
 type Reply = (url: string, init: RequestInit) => Response | undefined;
 let reply: Reply = () => undefined;
@@ -18,7 +19,7 @@ globalThis.fetch = (async (u: string | URL | Request, init: RequestInit = {}) =>
   const url = String(u);
   asked.push({ url, body: typeof init.body === 'string' ? init.body : '' });
   if (url === 'http://ai/models') return new Response('{"data":[]}');
-  if (url === 'http://lab/health') return new Response('{"ok":true}');
+  if (url === 'http://lab/health' || url === 'http://twin/health') return new Response('{"ok":true}');
   return reply(url, init) ?? new Response('nothing here', { status: 404 });
 }) as typeof fetch;
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } });
@@ -34,6 +35,7 @@ const box = await import('../desk/box.js');
 const { sharedMistakes } = await import('../desk/class.js');
 const { drill, lastDrill } = await import('../desk/drill.js');
 const { recheck } = await import('../desk/recheck.js');
+const { together, versions } = await import('../desk/together.js');
 const { numbered, project } = await import('../desk/prompts.js');
 const words = await import('../web/src/words.js');
 
@@ -171,6 +173,41 @@ describe('after a student sends a new version', () => {
   test('describes a fault as it looks now when it is still there', async () => { const f = await run({ verdict: 'broken', title: 'Shows 25:00', note: 'Now 25:00.' }); assert.deepEqual([f.status, f.title, f.note], ['broken', 'Shows 25:00', 'Now 25:00.']); });
   test('claims nothing when the clip does not show it', async () => assert.equal((await run({ verdict: 'fixed' }, false)).status, 'unsure'));
   test('claims nothing when the AI gives no clear answer', async () => assert.equal((await run({ verdict: 'maybe' })).status, 'unsure'));
+});
+
+describe('before and after, on two identical labs', () => {
+  // Fly's control door, played by a stand-in. It writes down everything it is asked to do.
+  let door: string[] = []; let answers: number[] = [];
+  const fly = http.createServer((q, r) => { q.resume().on('end', () => { door.push(q.url!); const status = q.url!.endsWith('/fork') ? answers.shift() ?? 200 : 200; r.writeHead(status).end('{}'); }); }).listen(process.env.API_SOCK);
+  after(() => fly.close());
+  const OLD = '1'.repeat(40); const NEW = '2'.repeat(40);
+  const ran: string[] = [];
+  const go = async (more: { forks?: number[]; twinBreaks?: boolean } = {}) => {
+    door = []; ran.length = 0; answers = more.forks ?? [];
+    reply = (u) => {
+      const sha = u.match(/tar\.gz\/(\w+)$/)?.[1];
+      if (sha) return new Response(sha);
+      if (u.endsWith('/project')) return json({ ok: !(more.twinBreaks && u.startsWith('http://twin')), files: [] });
+      if (u.endsWith('/use')) return json({ clip: 'c.mp4' });
+      if (u.includes('/clip/')) { ran.push(u); return new Response(new Uint8Array([1])); }
+      return undefined;
+    };
+    const look = (sha: string, status: 'broken' | 'fixed') => ({ sha, at: 'x', status });
+    store.save(work({ id: 'two', findings: [finding({ status: 'fixed', looks: [look(OLD, 'broken'), look(NEW, 'fixed')] })] }));
+    await together(store.load('two')!, 'f1');
+    return store.load('two')!.findings[0].together!;
+  };
+  test('runs one version on each lab and keeps both clips', async () => {
+    const t = await go();
+    assert.deepEqual([t.state, t.before, t.after], ['done', 'f1-before.mp4', 'f1-after.mp4']);
+    assert.deepEqual(ran.map((u) => new URL(u).host).sort(), ['lab', 'twin']);
+    assert.deepEqual(asked.filter((a) => a.url.startsWith('http://files/')).map((a) => a.url.slice(-40)), [OLD, NEW]);
+  });
+  test('deletes the copy afterwards, and never anything else', async () => { await go(); assert.equal(door.at(-1), '/v1/sprites/red-pen-twin/control/destroy'); assert.ok(door.filter((u) => u.endsWith('destroy')).every((u) => u.includes('/red-pen-twin/'))); });
+  test('deletes the copy even when a run fails', async () => { const t = await go({ twinBreaks: true }); assert.equal(t.state, 'failed'); assert.equal(door.at(-1), '/v1/sprites/red-pen-twin/control/destroy'); });
+  test('waits and tries again when Fly has no room yet', async () => { const t = await go({ forks: [402, 409] }); assert.equal(t.state, 'done'); assert.equal(door.filter((u) => u.endsWith('fork')).length, 3); });
+  test('stops with a plain message when Fly refuses', async () => { const t = await go({ forks: [403] }); assert.match(t.why!, /could not make a second lab/); assert.equal(door.filter((u) => u.endsWith('fork')).length, 1); });
+  test('needs two different versions', () => assert.equal(versions(finding({ looks: [{ sha: OLD, at: 'x', status: 'broken' }] })), undefined));
 });
 
 describe('what the teacher reads', () => {

@@ -45,6 +45,7 @@ function Opening({ all }: { all: Submission[] }) {
 function Student({ s, n, open, refresh, again }: { s: Submission; n: number; open?: string; refresh: () => void; again: (id: string) => void }) {
   const state = stateOf(s);
   const finding = s.findings.find((f) => f.id === open);
+  const changed = s.findings.find((f) => f.status === 'fixed' && f.looks.length > 1);
   return (
     <article>
       <div class="line">
@@ -54,6 +55,7 @@ function Student({ s, n, open, refresh, again }: { s: Submission; n: number; ope
           {s.findings.map((f, i) => (
             <button key={f.id} aria-expanded={f.id === open} aria-label={`Problem ${i + 1}, ${SAYS[f.status]}: ${f.title}`} title={f.title} onClick={() => go(f.id === open ? '' : `${s.id}/${f.id}`)}><Mark kind={f.status} seed={i + 1} /></button>
           ))}
+          {!working(s) && changed && <button class="key small" onClick={() => go(`${s.id}/${changed.id}/together`)}>Before and after</button>}
           {working(s) && <><span class="busy"><Spinner />{doing(s)}</span><button class="key small" onClick={() => go(`watch/${s.id}`)}>Watch live</button></>}
           {s.state === 'failed' && <><span class="why">{s.why}</span><button class="key small" onClick={() => again(s.id)}>Try again</button></>}
           {s.state === 'done' && !s.findings.length && (s.unfilmed.length

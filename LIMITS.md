@@ -14,6 +14,10 @@
 
 **Wiping depends on Sprites.** Red Pen puts the lab back to a saved copy. If that fails, it stops instead of carrying on with a dirty lab.
 
+**The desk is trusted.** It may copy the lab and delete the copy. Fly gives that permission by label, and the lab has the same label as its copy, so the permission would also allow the desk to delete the lab. Red Pen's code only ever deletes `red-pen-twin`, and a test checks that.
+
+**"Before and after" needs two versions** and room for a third Sprite. It shows the clicks that broke the first version. It does not check that the new version broke nothing else.
+
 **One project at a time.** Marking took between 24 seconds and 7 minutes for each project so far.
 
 **Only replays are free.** Marking a new project uses AI credit, about 10 to 20 cents. That is why adding one needs a code.

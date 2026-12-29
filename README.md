@@ -26,7 +26,8 @@ So I built an agent that does those parts, and tells me what to ask when we talk
 
 1. Open a problem and watch the clip.
 2. Press **Do these clicks again now**. Red Pen opens the student's project and repeats the same clicks while you wait. No AI is used, so it's free.
-3. Go to the bottom and press **Let a cheat try now**. A cheating project really tries to get out of the lab, and you see what happened.
+3. On Student 1, press **Before and after**, then **Run both now**. Red Pen copies the whole lab and runs the student's first and newest versions at the same moment, side by side.
+4. Go to the bottom and press **Let a cheat try now**. A cheating project really tries to get out of the lab, and you see what happened.
 
 ![The class page: six students, each with red crosses for problems and a tick for a fix](docs/pictures/class.jpg)
 
@@ -62,7 +63,7 @@ What went wrong along the way is written down too: [the first check of its memor
 
 - `red-pen-desk` reads the code, decides what to try, and judges what happened. It reaches OpenRouter, Pinecone and Box through Sprites connectors, so no key is stored on it.
 - `red-pen-lab` has a real browser. It has no connectors, and it can only reach package stores and a few addresses that serve web libraries. After each student it is put back to a clean checkpoint.
-- One grant lets the desk ask the lab to use a project. Another lets the desk wipe the lab. Nothing goes the other way.
+- Four grants, all in one direction: the desk may ask the lab to use a project, wipe it, copy it, and delete the copy. Nothing goes the other way.
 
 ### Built on Sprites 2
 
@@ -72,9 +73,12 @@ What went wrong along the way is written down too: [the first check of its memor
 | A grant to restore another Sprite | The desk puts the lab back to its clean checkpoint before the next student's code runs. The lab can't do the same to the desk |
 | Checkpoints | Each deploy saves a new clean copy of the lab, and checks that a wipe really removes a leftover file |
 | Network policy | Allows package stores and web library addresses, and nothing else |
+| Forking | For **Before and after**, the desk copies the clean lab, runs one version on each, and deletes the copy. Both computers start out identical, so the student's change is the only difference |
 | Connectors | Only the desk has them, so no key is stored on either Sprite |
 
-**Next step, not built yet:** forking. With more Sprites, each student would get their own forked copy of the lab, so a whole class could be marked at once. Today it's one project at a time.
+Before building on forking we tested it on our own Sprites, with the pass marks written first: [PASS-FORK.md](PASS-FORK.md).
+
+**Next step, not built yet:** with more Sprites, each student would get their own copy of the lab, so a whole class could be marked at once. Today it's one project at a time.
 
 ![The cheating project tried six things and was stopped six times](docs/pictures/cheat.jpg)
 
@@ -96,7 +100,7 @@ cd red-pen
 ./test.sh
 ```
 
-There are 70 tests. 60 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
+There are 76 tests. 66 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
 
 The other 10 go through the whole journey with a real browser: a problem is found, filmed and remembered, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone and Box are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
 

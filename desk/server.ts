@@ -12,6 +12,7 @@ import { recheck } from './recheck.js';
 import { replay } from './replay.js';
 import { cleanLab } from './reset.js';
 import { all, load, note, readClip, save, slug, stage } from './store.js';
+import { together, versions } from './together.js';
 import type { Submission } from './types.js';
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -32,9 +33,9 @@ async function work(): Promise<void> {
   working = true;
   for (let id = waiting.shift(); id; id = waiting.shift()) {
     if (id === DRILL) { await drill(); continue; }
-    const [submission, finding] = id.split('/');
+    const [submission, finding, both] = id.split('/');
     const s = load(submission);
-    if (s) await (finding ? replay(s, finding) : handle(s));
+    if (s) await (both ? together(s, finding) : finding ? replay(s, finding) : handle(s));
   }
   working = false;
 }
@@ -102,6 +103,18 @@ function askReplay(s: Submission, id: string): Submission {
   return s;
 }
 
+function askTogether(s: Submission, id: string): Submission {
+  const f = s.findings.find((x) => x.id === id);
+  if (!f || !versions(f)) throw new Error('There is only one version of this project so far');
+  if (s.state !== 'done') throw new Error('Red Pen is still working on this project. Try again when it is done.');
+  if (f.together?.state === 'waiting' || f.together?.state === 'running') return s;
+  takeTurn();
+  f.together = { state: 'waiting', at: new Date().toISOString(), before: f.together?.before, after: f.together?.after };
+  save(s);
+  queue(`${s.id}/${f.id}/together`);
+  return s;
+}
+
 function again(s: Submission): Submission {
   if (s.state === 'marking' || s.state === 'waiting') return s;
   s.state = 'waiting';
@@ -155,10 +168,10 @@ createServer(async (req, res) => {
     if (req.method === 'POST') {
       const body = await read(req);
       if (at === '/api/drill') return void json(res, 200, askDrill());
-      const wanted = at.match(/^\/api\/submissions\/([\w-]+)\/replay\/([\w-]+)$/);
+      const wanted = at.match(/^\/api\/submissions\/([\w-]+)\/(replay|together)\/([\w-]+)$/);
       if (wanted) {
         const s = load(wanted[1]);
-        return void (s ? json(res, 200, askReplay(s, wanted[2])) : json(res, 404, { error: 'Not found' }));
+        return void (s ? json(res, 200, (wanted[2] === 'replay' ? askReplay : askTogether)(s, wanted[3])) : json(res, 404, { error: 'Not found' }));
       }
       const who = whoIs(String(req.headers['x-teacher-code'] ?? ''));
       if (!who) return void json(res, 403, { error: 'This needs the teacher code or the judge code.' });
@@ -175,7 +188,7 @@ createServer(async (req, res) => {
     const s = load(at.match(/^\/(?:api\/submissions|clips)\/([\w-]+)/)?.[1] ?? '');
     if (at.startsWith('/api/')) return void (s ? json(res, 200, s) : json(res, 404, { error: 'Not found' }));
     if (at.startsWith('/clips/')) {
-      const names = s ? ['now.jpg', ...s.findings.flatMap((f) => [f.replay?.clip, ...f.looks.map((l) => l.clip)])] : [];
+      const names = s ? ['now.jpg', ...s.findings.flatMap((f) => [f.replay?.clip, f.together?.before, f.together?.after, ...f.looks.map((l) => l.clip)])] : [];
       const name = names.find((n) => n && at === `/clips/${s!.id}/${n}`);
       return void (s && name ? send(req, res, name, readClip(s, name)) : json(res, 404, { error: 'Not found' }));
     }
@@ -190,6 +203,7 @@ createServer(async (req, res) => {
 for (const s of all()) {
   if (s.state === 'waiting' || s.state === 'marking') queue(s.id);
   for (const f of s.findings) if (f.replay?.state === 'waiting' || f.replay?.state === 'running') queue(`${s.id}/${f.id}`);
+  for (const f of s.findings) if (f.together?.state === 'waiting' || f.together?.state === 'running') queue(`${s.id}/${f.id}/together`);
 }
 if (['waiting', 'running'].includes(lastDrill()?.state ?? '')) queue(DRILL);
 setInterval(() => void watch(), WATCH_MINUTES * 60_000);

@@ -23,6 +23,10 @@ v=$(f checkpoint create -o "$ORG" -s red-pen-lab --comment "clean lab" --json | 
 echo "OK    saved as $v"
 f grants create -o "$ORG" redpen-desk-cleans-lab --service sprite.restore --source-label redpen-desk --target-label redpen-lab --description 'The desk may put the lab back to its clean copy' || echo "(permission already there)"
 
+# For "before and after": the desk may copy the lab, and delete the copy. The code only ever deletes red-pen-twin.
+f grants create -o "$ORG" redpen-desk-copies-lab --service sprite.fork --source-label redpen-desk --target-label redpen-lab --description 'The desk may copy the clean lab' || echo "(permission already there)"
+f grants create -o "$ORG" redpen-desk-deletes-copy --service sprite.destroy --source-label redpen-desk --target-label redpen-lab --description 'The desk may delete the copy' || echo "(permission already there)"
+
 echo "== Can the desk clean the lab?"
 on red-pen-lab 'echo "left behind by a student" > ~/dirty.txt; ls ~/dirty.txt'
 on red-pen-desk "sprite-env sprite restore red-pen-lab $v >/dev/null && echo 'sprite-env sprite restore red-pen-lab $v' > ~/redpen/clean-lab.txt && echo 'OK    the desk cleaned the lab'"

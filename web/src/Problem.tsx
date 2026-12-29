@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Finding, Submission } from '../../desk/types.js';
 import { replay } from './api.js';
+import { Together } from './Together.js';
 import { Mark, Play } from './Pen.js';
 import { Spinner } from './Progress.js';
 import { go } from './route.js';
@@ -31,7 +32,7 @@ export function Problem({ s, f, refresh }: { s: Submission; f: Finding; refresh:
   const taped = useRef<HTMLElement>(null);
   const wasBusy = useRef(false);
   const [fresh, setFresh] = useState(false);
-  const show = () => taped.current?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  const show = () => location.hash.endsWith('/together') || taped.current?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   useEffect(() => { setFresh(false); wasBusy.current = false; show(); }, [f.id]);
   useEffect(() => {
     if (busy) setFresh(false);
@@ -79,6 +80,7 @@ export function Problem({ s, f, refresh }: { s: Submission; f: Finding; refresh:
         </figcaption>
         {kept > 0 && <p class="kept">{kept === 1 ? 'Kept in Box' : `Kept in Box, versions 1 to ${kept}`}</p>}
       </figure>
+      {f.looks.length > 1 && f.looks[0].sha !== f.looks.at(-1)!.sha && <Together s={s} f={f} refresh={refresh} />}
     </section>
   );
 }

@@ -21,7 +21,7 @@ function App() {
   const route = useRoute();
 
   const refresh = useCallback(() => getClass().then(([all, shared, drill]) => { setData({ all, shared, drill: drill ?? undefined }); setLost(false); }, () => setLost(true)), []);
-  const busy = data?.drill?.state === 'waiting' || data?.drill?.state === 'running' || data?.all.some((s) => working(s) || s.findings.some((f) => f.replay?.state === 'waiting' || f.replay?.state === 'running'));
+  const busy = data?.drill?.state === 'waiting' || data?.drill?.state === 'running' || data?.all.some((s) => working(s) || s.findings.some((f) => [f.replay?.state, f.together?.state].some((x) => x === 'waiting' || x === 'running')));
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { const t = setInterval(refresh, busy ? 1500 : 15_000); return () => clearInterval(t); }, [refresh, busy]);
 

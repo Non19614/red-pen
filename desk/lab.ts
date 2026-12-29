@@ -3,9 +3,9 @@ import type { Fake, Film, Opened, Step, Use } from './types.js';
 
 const LAB = process.env.LAB_URL ?? 'http://lab--red-pen-lab.sprite.internal';
 
-async function ask<T>(path: string, body: unknown): Promise<T> {
+async function ask<T>(base: string, path: string, body: unknown): Promise<T> {
   const raw = body instanceof Uint8Array;
-  const send = () => fetch(LAB + path, {
+  const send = () => fetch(base + path, {
     method: 'POST',
     headers: { 'content-type': raw ? 'application/gzip' : 'application/json' },
     body: raw ? (body as never) : JSON.stringify(body),
@@ -21,9 +21,15 @@ async function ask<T>(path: string, body: unknown): Promise<T> {
   if (j.error) throw new Error(`The lab could not do it: ${j.error}`);
   return j;
 }
-export const open = (tar: Uint8Array) => ask<Opened>('/project', tar);
-export const use = (id: string, steps: Step[], seed = 1, fakes: Fake[] = [], film?: Film) => ask<Use>('/use', { id, steps, seed, fakes, film });
-export async function clip(name: string): Promise<Uint8Array | undefined> {
-  const r = await fetch(`${LAB}/clip/${name}`);
-  return r.ok ? new Uint8Array(await r.arrayBuffer()) : undefined;
-}
+/** A lab, at its private address. There is one, and for "before and after" also a copy of it. */
+export const labAt = (base: string) => ({
+  open: (tar: Uint8Array) => ask<Opened>(base, '/project', tar),
+  use: (id: string, steps: Step[], seed = 1, fakes: Fake[] = [], film?: Film) => ask<Use>(base, '/use', { id, steps, seed, fakes, film }),
+  clip: async (name: string): Promise<Uint8Array | undefined> => {
+    const r = await fetch(`${base}/clip/${name}`);
+    return r.ok ? new Uint8Array(await r.arrayBuffer()) : undefined;
+  },
+});
+export type Lab = ReturnType<typeof labAt>;
+export const mainLab = labAt(LAB);
+export const { open, use, clip } = mainLab;
