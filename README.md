@@ -2,7 +2,7 @@
 
 **Red Pen uses every student's project until it breaks, then gives the teacher a short clip of the problem and a note to send back.**
 
-[**Watch the 2-minute demo**](docs/red-pen-demo.mp4) or [**open the live page**](https://red-pen-desk-caope.sprites.app) (no sign-in).
+[**Watch the demo (2 min 35 s)**](docs/red-pen-demo.mp4) or [**open the live page**](https://red-pen-desk-caope.sprites.app) (no sign-in).
 
 [![A student's calculator on the right shows 35 after 1 + 2 = and 5. On the left: what should happen, where in the code, a hint, and a question to ask the student](docs/pictures/problem.jpg)](https://red-pen-desk-caope.sprites.app)
 
@@ -27,9 +27,10 @@ So I built an agent that does those parts, and tells me what to ask when we talk
 1. Open a problem and watch the clip.
 2. Press **Do these clicks again now**. Red Pen opens the student's project and repeats the same clicks while you wait. No AI is used, so it's free.
 3. On Student 1, press **Before and after**, then **Run both now**. Red Pen copies the whole lab and runs the student's first and newest versions at the same moment, side by side.
-4. Go to the bottom and press **Let a cheat try now**. A cheating project really tries to get out of the lab, and you see what happened.
+4. On Student 5, press **Learned from Student 2**. You see the old break, and the same clicks breaking this project too.
+5. Go to the bottom and press **Let a cheat try now**. A cheating project really tries to get out of the lab, and you see what happened.
 
-![The class page: six students, each with red crosses for problems and a tick for a fix](docs/pictures/class.jpg)
+![The class page: seven students, each with red crosses for problems and a tick for a fix](docs/pictures/class.jpg)
 
 The projects on the page are public beginner projects from GitHub, some in an older version. Their authors may have improved them since.
 
@@ -86,7 +87,7 @@ Before building on forking we tested it on our own Sprites, with the pass marks 
 
 **Pinecone remembers ways to break things.** It keeps the clicks that broke earlier projects, with no student names. When a similar project comes in, Red Pen tries those clicks on it. On Student 5, press **Learned from Student 2** to see one: the old break, the clicks it kept, how close it was by meaning, by words and by code, and the new project breaking the same way.
 
-**No GitHub? Box is enough.** A student puts a zip of their project in their own Box folder. Red Pen finds it, and puts the clips and a note for the student back in that folder. The note gives a hint, not the answer. A second zip of the same project is treated as a new version. A zip with no web page in it is sent back with a reason, before any AI is used. I tested this on the real Box with `./handin-test.sh` ([PASS-HANDIN.md](PASS-HANDIN.md)).
+**No GitHub? Box is enough.** A student puts a zip of their project in their own Box folder. Red Pen finds it, and puts the clips and a note for the student back in that folder. The note gives a hint, not the answer. A second zip of the same project is treated as a new version. A zip with no web page in it is sent back with a reason, before any AI is used. On the page, Student 7 came in this way: a beginner's tic tac toe with 4 problems. For the second zip I fixed 2 of them, with AI help, and left 2 broken on purpose. Red Pen gave exactly 2 ✓ and kept 2 ✗ ([PASS-HANDIN.md](PASS-HANDIN.md)).
 
 **Box keeps the proof.** Every student has a folder. When a fix is pushed, the new clip becomes a new version of the same file, so before and after stay together.
 

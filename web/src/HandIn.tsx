@@ -17,7 +17,7 @@ export function HandIn({ refresh }: { refresh: () => void }) {
       <div class="cheat-words">
         <h2>No GitHub yet? <Underline seed={5}>Use Box.</Underline></h2>
         <div>
-          <p>A student puts a zip of their project in their own Box folder. Red Pen marks it, and puts the clips and a note for them in the same folder. When they add a new zip, it does the same clicks again.</p>
+          <p>A student puts a zip of their project in their own Box folder. Red Pen marks it, and puts the clips and a note for them back in that folder. When they add a new zip, it does the same clicks again.</p>
           <button class="key" disabled={busy} onClick={look}><span class="cap">{busy ? <Spinner /> : <Play />}</span>{busy ? 'Looking in Box' : 'Look in Box now'}</button>
           <p class="soft" role="status">{said || 'Red Pen also looks by itself every 5 minutes.'}</p>
         </div>

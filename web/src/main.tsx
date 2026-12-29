@@ -54,7 +54,7 @@ function App() {
       <footer class="places">
         <p><strong>The desk</strong> holds the keys. It never runs student code.</p>
         <p><strong>The lab</strong> runs student code. It has no keys and is wiped each time.</p>
-        <p><strong>The projects</strong> are public beginner projects from GitHub, some in an older version. Their authors may have improved them since.</p>
+        <p><strong>The projects</strong> are public beginner projects from GitHub, some in an older version. Their authors may have improved them since. Student 7’s second version is not the author’s: it was changed to test handing in through Box.</p>
       </footer>
       {wait && <CodeDialog again={wait} close={() => setWait(undefined)} />}
     </div>
