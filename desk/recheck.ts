@@ -49,6 +49,7 @@ export async function recheck(s: Submission, sha: string): Promise<void> {
     const clip = filmed && `${t.f.id}-${t.f.looks.length + 1}.mp4`;
     if (filmed) saveClip(s, clip!, filmed.clip);
     t.f.status = status;
+    if (status === 'broken') Object.assign(t.f, { title, note: t.answer?.note || t.f.note }); // the same fault may look different in the new version
     t.f.replay = undefined;
     lines[i].state = status === 'broken' ? 'broke' : status;
     t.f.looks.push({ sha, at: new Date().toISOString(), status, clip, note: t.answer?.note });

@@ -12,3 +12,13 @@ for (const s of all()) {
   save(s);
   console.log(`${s.student}: removed ${labels} wrong memory labels`);
 }
+
+// One-off correction, 29 December 2026. After the student's fix this fault shows 25:00, but the title still said 00:06 (see REPEAT.md).
+// Red Pen now updates the title by itself when a fault is still there in a new version.
+for (const s of all()) {
+  const f = s.findings.find((x) => x.id === '9bf71abc' && x.title.endsWith('shows the Pomodoro time 00:06'));
+  if (!f) continue;
+  f.title = f.title.replace('00:06', '25:00');
+  save(s);
+  console.log(`${s.student}: corrected one title`);
+}

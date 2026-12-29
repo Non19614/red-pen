@@ -2,6 +2,10 @@
 
 **Red Pen uses every student's project until it breaks, then gives the teacher a short clip of the problem and a note to send back.**
 
+[**Watch the 2-minute demo**](docs/red-pen-demo.mp4) or [**open the live page**](https://red-pen-desk-caope.sprites.app) (no sign-in).
+
+[![A student's calculator on the right shows 35 after 1 + 2 = and 5. On the left: what should happen, where in the code, a hint, and a question to ask the student](docs/pictures/problem.jpg)](https://red-pen-desk-caope.sprites.app)
+
 I teach students how to code online. I told a student to build a maze game in JavaScript, and the student used ChatGPT. When I asked for an explanation of how the code works, the answer was that ChatGPT said to do it like this. Then the student went silent and couldn't explain the logic. I had to walk them through it again until they understood how it works.
 
 What annoys me most is how long I spend going through students' code one by one, getting their projects to run, chasing errors they could have caught themselves, and writing the same feedback again and again. It's even worse when the code works but the student can't explain it.
@@ -24,6 +28,8 @@ So I built an agent that does those parts, and tells me what to ask when we talk
 2. Press **Do these clicks again now**. Red Pen opens the student's project and repeats the same clicks while you wait. No AI is used, so it's free.
 3. Go to the bottom and press **Let a cheat try now**. A cheating project really tries to get out of the lab, and you see what happened.
 
+![The class page: six students, each with red crosses for problems and a tick for a fix](docs/pictures/class.jpg)
+
 The projects on the page are public beginner projects from GitHub, some in an older version. Their authors may have improved them since.
 
 ## Does it work?
@@ -31,6 +37,10 @@ The projects on the page are public beginner projects from GitHub, some in an ol
 **On 10 random student projects it had never seen, Red Pen found the same bug the student later fixed in 8 of them, for about 20 cents each.**
 
 The pass marks were written before the run ([PASS-AGENT-2.md](PASS-AGENT-2.md)). The result, with the misses, is in [RESULT-2.md](RESULT-2.md), and the 10 projects are in [test.json](test.json). That test used the first version of the agent, [desk/agent.ts](desk/agent.ts), which is kept here so it can be run again on your own Sprites: `LIMIT_USD=5 ./run.sh test`. It uses AI credit, and AI answers differ a little each time.
+
+The AI in that test, and on the live page, is Claude Sonnet 5.6, a paid model, through OpenRouter.
+
+**On the live page, all 27 problems happened again when we repeated the clicks.** The pass mark was 25, set before the run. See [REPEAT.md](REPEAT.md).
 
 What went wrong along the way is written down too: [the first check of its memory failed](PASS-MEMORY.md), and [1 of its 27 questions for students was misleading](QUESTIONS.md).
 
@@ -66,6 +76,8 @@ What went wrong along the way is written down too: [the first check of its memor
 
 **Next step, not built yet:** forking. With more Sprites, each student would get their own forked copy of the lab, so a whole class could be marked at once. Today it's one project at a time.
 
+![The cheating project tried six things and was stopped six times](docs/pictures/cheat.jpg)
+
 **A problem must happen twice.** Red Pen tries every check two times. If it can't make the problem happen and film it, it doesn't report it.
 
 **Pinecone remembers ways to break things.** It keeps the clicks that broke earlier projects, with no student names. When a similar project comes in, Red Pen tries those clicks on it.
@@ -84,7 +96,9 @@ cd red-pen
 ./test.sh
 ```
 
-It goes through the whole journey with a real browser: a problem is found, filmed and remembered, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone and Box are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
+There are 70 tests. 60 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
+
+The other 10 go through the whole journey with a real browser: a problem is found, filmed and remembered, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone and Box are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
 
 ## Set up your own
 
