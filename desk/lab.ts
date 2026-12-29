@@ -3,11 +3,16 @@ import type { Fake, Film, Opened, Step, Use } from './types.js';
 
 const LAB = process.env.LAB_URL ?? 'http://lab--red-pen-lab.sprite.internal';
 
+/** Never keep a connection to the lab. After a wipe the old one is dead, and waiting for it to fail took half a minute. */
+export const NEW = { connection: 'close' };
+/** Is there an answer? A knock also wakes a sleeping lab. */
+export const answers = (base: string) => fetch(`${base}/health`, { headers: NEW, signal: AbortSignal.timeout(4000) }).then((r) => r.ok, () => false);
+
 async function ask<T>(base: string, path: string, body: unknown): Promise<T> {
   const raw = body instanceof Uint8Array;
   const send = () => fetch(base + path, {
     method: 'POST',
-    headers: { 'content-type': raw ? 'application/gzip' : 'application/json' },
+    headers: { ...NEW, 'content-type': raw ? 'application/gzip' : 'application/json' },
     body: raw ? (body as never) : JSON.stringify(body),
     signal: AbortSignal.timeout(900_000),
   });
@@ -26,7 +31,7 @@ export const labAt = (base: string) => ({
   open: (tar: Uint8Array) => ask<Opened>(base, '/project', tar),
   use: (id: string, steps: Step[], seed = 1, fakes: Fake[] = [], film?: Film) => ask<Use>(base, '/use', { id, steps, seed, fakes, film }),
   clip: async (name: string): Promise<Uint8Array | undefined> => {
-    const r = await fetch(`${base}/clip/${name}`);
+    const r = await fetch(`${base}/clip/${name}`, { headers: NEW });
     return r.ok ? new Uint8Array(await r.arrayBuffer()) : undefined;
   },
 });

@@ -1,6 +1,7 @@
 // The twin: a copy of the clean lab, made for one run and deleted afterwards. Fly checks two grants (sprite.fork and sprite.destroy).
 // There is no token on this computer.
 import http from 'node:http';
+import { answers } from './lab.js';
 
 export const TWIN = 'red-pen-twin';
 const LAB = 'red-pen-lab';
@@ -40,9 +41,8 @@ export async function makeTwin(): Promise<number> {
     if (i === 6 || r.status === 401 || r.status === 403) throw new Error('Fly could not make a second lab just now. Please try again in a minute');
     await pause(PAUSE);
   }
-  for (let i = 0; i < 60; i++) {
-    if (await fetch(`${TWIN_URL}/health`, { signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false)) return Math.round((Date.now() - start) / 1000);
-    await pause(1000);
+  for (const from = Date.now(); Date.now() - from < 90_000; await pause(500)) {
+    if (await answers(TWIN_URL)) return Math.round((Date.now() - start) / 1000);
   }
   throw new Error('The second lab did not start. Please try again in a minute');
 }

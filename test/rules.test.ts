@@ -14,10 +14,10 @@ Object.assign(process.env, {
 });
 type Reply = (url: string, init: RequestInit) => Response | undefined;
 let reply: Reply = () => undefined;
-let asked: { url: string; body: string }[] = [];
+let asked: { url: string; body: string; connection?: string }[] = [];
 globalThis.fetch = (async (u: string | URL | Request, init: RequestInit = {}) => {
   const url = String(u);
-  asked.push({ url, body: typeof init.body === 'string' ? init.body : '' });
+  asked.push({ url, body: typeof init.body === 'string' ? init.body : '', connection: new Headers(init.headers).get('connection') ?? undefined });
   if (url === 'http://ai/models') return new Response('{"data":[]}');
   if (url === 'http://lab/health' || url === 'http://twin/health') return new Response('{"ok":true}');
   return reply(url, init) ?? new Response('nothing here', { status: 404 });
@@ -207,6 +207,7 @@ describe('before and after, on two identical labs', () => {
   test('deletes the copy even when a run fails', async () => { const t = await go({ twinBreaks: true }); assert.equal(t.state, 'failed'); assert.equal(door.at(-1), '/v1/sprites/red-pen-twin/control/destroy'); });
   test('waits and tries again when Fly has no room yet', async () => { const t = await go({ forks: [402, 409] }); assert.equal(t.state, 'done'); assert.equal(door.filter((u) => u.endsWith('fork')).length, 3); });
   test('stops with a plain message when Fly refuses', async () => { const t = await go({ forks: [403] }); assert.match(t.why!, /could not make a second lab/); assert.equal(door.filter((u) => u.endsWith('fork')).length, 1); });
+  test('never keeps a connection to a lab, because a wipe would leave it dead', async () => { await go(); const calls = asked.filter((a) => /^http:\/\/(lab|twin)\//.test(a.url)); assert.ok(calls.length >= 8); assert.deepEqual([...new Set(calls.map((a) => a.connection))], ['close']); });
   test('needs two different versions', () => assert.equal(versions(finding({ looks: [{ sha: OLD, at: 'x', status: 'broken' }] })), undefined));
 });
 

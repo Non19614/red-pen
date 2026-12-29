@@ -1,6 +1,7 @@
 // After every student the lab is put back to a clean copy of itself, so nothing one project leaves behind can touch the next.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { answers } from './lab.js';
 
 const COMMAND = (process.env.LAB_RESET ?? '').split(' ').filter(Boolean);
 const LAB = process.env.LAB_URL ?? 'http://lab--red-pen-lab.sprite.internal';
@@ -9,10 +10,7 @@ const pause = (seconds: number) => new Promise((done) => setTimeout(done, second
 
 /** Knocks until the lab answers. A knock also wakes it: it falls asleep when nobody has used it for a while. */
 async function awake(): Promise<boolean> {
-  for (let i = 0; i < 40; i++) {
-    if (await fetch(`${LAB}/health`, { signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false)) return true;
-    await pause(3);
-  }
+  for (const start = Date.now(); Date.now() - start < 150_000; await pause(0.5)) if (await answers(LAB)) return true;
   return false;
 }
 

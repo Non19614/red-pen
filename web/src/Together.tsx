@@ -38,7 +38,7 @@ export function Together({ s, f, refresh }: { s: Submission; f: Finding; refresh
           <button class="key red" disabled={busy || s.state !== 'done'} onClick={start}><span class="cap">{busy ? <Spinner /> : <Play />}</span>{busy ? (t?.state === 'waiting' ? 'Waiting for the lab' : t?.now ?? 'Starting') : ready ? 'Run both again now' : 'Run both now'}</button>
           {ready && <button class="key glass" onClick={watchBoth}>Play both again</button>}
         </div>
-        <p role="status" class="small">{said || (busy ? 'This takes about a minute.' : t?.state === 'failed' ? t.why : ready && t?.seconds ? `Run ${new Date(t.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. The copy was ready in ${t.seconds} seconds and is deleted now.` : '')}</p>
+        <p role="status" class="small">{said || (busy ? 'This takes one to two minutes.' : t?.state === 'failed' ? t.why : ready && t?.seconds ? `Run ${new Date(t.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. The copy was ready in ${t.seconds} seconds and is deleted now.` : '')}</p>
       </div>
       <div class="pair">{side('before', 'First version', 'broken', 'on the lab')}{side('after', 'Newest version', f.status, 'on its copy')}</div>
     </div>
