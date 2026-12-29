@@ -137,3 +137,14 @@ test('older problems get a question, within a spending cap, and nothing else cha
   assert.equal(now.findings[0].question?.ask, `Added for ${now.findings[0].id}?`);
   assert.deepEqual({ ...now.findings[0], question: 0 }, { ...before.findings[0], question: 0 });
 });
+
+test('a sleeping lab is woken before it is wiped, and a lab that cannot be wiped is never used', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'reset-'));
+  const wipe = path.join(dir, 'wipe.mjs'); // refuses while the lab sleeps, as the real one does
+  writeFileSync(wipe, "import{existsSync,appendFileSync,readFileSync}from'node:fs';const f=process.argv[2];appendFileSync(f,'x');if(readFileSync(f,'utf8').length<=Number(process.argv[3])){console.error('409 sprite_not_running');process.exit(1)}");
+  const run = (refusals: number) => promisify(execFile)(process.execPath, ['--import', 'tsx', '-e', "import('./reset.ts').then(m=>m.cleanLab()).then(r=>console.log('clean',r),e=>console.log('stopped',e.message))"], { cwd: path.join(import.meta.dirname, '../desk'), env: { ...env, LAB_RESET: `${process.execPath} ${wipe} ${path.join(dir, `n${refusals}`)} ${refusals}` } });
+  assert.match((await run(2)).stdout, /clean true/);
+  const { stdout } = await run(9);
+  assert.match(stdout, /stopped The lab could not be wiped clean/);
+  assert.doesNotMatch(stdout, /sprite_not_running/); // no raw error on the page
+});
