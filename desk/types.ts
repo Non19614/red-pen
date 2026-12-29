@@ -43,7 +43,7 @@ export type Finding = {
   question?: Question;
 };
 export type Submission = {
-  id: string; student: string; /** added with the judge code */ guest?: boolean; repo: string; /** the branch or version in the link, if it named one */ ref?: string; sha: string; addedAt: string; state: 'waiting' | 'marking' | 'done' | 'failed'; why?: string;
+  id: string; student: string; /** added with the judge code */ guest?: boolean; repo: string; /** the branch or version in the link, if it named one */ ref?: string; sha: string; /** handed in as a zip in this Box folder */ box?: { folder: string; project: string; sha: string; /** the note for the student */ note?: string }; addedAt: string; state: 'waiting' | 'marking' | 'done' | 'failed'; why?: string;
   about?: string; opened?: string; tried?: number; fromMemory?: number; findings: Finding[]; unfilmed: string[]; fakes: Fake[]; tries?: Try[]; progress?: Progress; picture?: string; usd: number; log: { at: string; text: string }[];
 };
 

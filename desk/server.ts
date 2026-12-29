@@ -6,7 +6,8 @@ import path from 'node:path';
 import { takeJudgeUse, whoIs, type Who } from './access.js';
 import { sharedMistakes } from './class.js';
 import { drill, lastDrill, saveDrill } from './drill.js';
-import { latest, readLink } from './github.js';
+import { latest as newestOnGitHub, readLink } from './github.js';
+import { answer, isOn, lookInBox } from './handin.js';
 import { mark } from './mark.js';
 import { recheck } from './recheck.js';
 import { replay } from './replay.js';
@@ -14,6 +15,7 @@ import { cleanLab } from './reset.js';
 import { all, load, note, readClip, save, slug, stage } from './store.js';
 import { together, versions } from './together.js';
 import type { Submission } from './types.js';
+import { latest } from './work.js';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const PAGE = process.env.PAGE_DIR ?? '../page';
@@ -56,6 +58,7 @@ async function handle(s: Submission): Promise<void> {
       Object.assign(s, { sha, findings: [], unfilmed: [] });
       await mark(s, sharedMistakes(all()).map((m) => m.mistake));
     }
+    await answer(s);
     s.state = 'done';
     note(s, 'Done');
   } catch (e) {
@@ -65,8 +68,19 @@ async function handle(s: Submission): Promise<void> {
     note(s, `Stopped: ${s.why}`);
   }
 }
+/** Looks for zips in Box. Two looks never run at once, and a second one within 15 seconds gets the first one's answer. */
+let looking: Promise<number> | undefined;
+let lookedAt = 0;
+function look(): Promise<number> {
+  if (!isOn()) return Promise.resolve(0);
+  if (looking && Date.now() - lookedAt < 15_000) return looking;
+  lookedAt = Date.now();
+  looking = lookInBox().then((found) => { found.forEach((s) => queue(s.id)); return found.length; });
+  return looking;
+}
 /** Looks for new versions, so a student's fix is re-checked without anyone asking. */
 async function watch(): Promise<void> {
+  await look().catch((e: Error) => console.log(`   Could not look in Box: ${e.message}`));
   for (const s of all()) {
     if (s.guest || s.state !== 'done' || !s.findings.some((f) => f.status !== 'fixed')) continue;
     const sha = await latest(s).catch(() => s.sha);
@@ -134,7 +148,7 @@ async function add(who: Who, student: string, link: string): Promise<Submission>
     if (same.state !== 'marking') same.ref = ref;
     return again(same);
   }
-  const sha = await latest({ repo, ref }); // a wrong link must not cost a judge one of their projects
+  const sha = await newestOnGitHub({ repo, ref }); // a wrong link must not cost a judge one of their projects
   if (guest) takeJudgeUse();
   const s = save({ id: `${slug(name) || 'student'}-${randomUUID().slice(0, 6)}`, student: name, guest: guest || undefined, repo, ref, sha, addedAt: new Date().toISOString(), state: 'waiting', findings: [], unfilmed: [], fakes: [], usd: 0, log: [] });
   queue(s.id);
@@ -168,6 +182,7 @@ createServer(async (req, res) => {
     if (req.method === 'POST') {
       const body = await read(req);
       if (at === '/api/drill') return void json(res, 200, askDrill());
+      if (at === '/api/box') return void json(res, 200, { on: isOn(), found: await look() });
       const wanted = at.match(/^\/api\/submissions\/([\w-]+)\/(replay|together)\/([\w-]+)$/);
       if (wanted) {
         const s = load(wanted[1]);
@@ -184,6 +199,7 @@ createServer(async (req, res) => {
     if (at === '/health') return void json(res, 200, { ok: true });
     if (at === '/api/submissions') return void json(res, 200, all().map(({ log, fakes, ...s }) => ({ ...s, latest: log.at(-1)?.text })));
     if (at === '/api/drill') return void json(res, 200, lastDrill() ?? null);
+    if (at === '/api/box') return void json(res, 200, { on: isOn() });
     if (at === '/api/class') return void json(res, 200, sharedMistakes(all()));
     const s = load(at.match(/^\/(?:api\/submissions|clips)\/([\w-]+)/)?.[1] ?? '');
     if (at.startsWith('/api/')) return void (s ? json(res, 200, s) : json(res, 404, { error: 'Not found' }));

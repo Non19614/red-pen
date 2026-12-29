@@ -4,6 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { pack } from '../desk/zip.js';
 
 const page = (reset: string) => `<!doctype html><meta charset="utf-8"><title>Sum</title><h1>Adder ÷</h1><input id="a"><button id="go">Add 1</button><p id="out">0</p><script>let n=0;document.getElementById('go').onclick=()=>{n+=${reset};document.getElementById('out').textContent=n}</script>`;
 const tar = (html: string) => {
@@ -16,6 +18,9 @@ const versions = { ['a'.repeat(40)]: tar(page('2')), ['b'.repeat(40)]: tar(page(
 export const github = { now: 'a'.repeat(40) };
 export const seen = { plans: [] as string[], recalls: [] as string[], boxVersions: 0, boxNames: [] as string[], memories: [] as Record<string, string>[], calls: 0 };
 
+/** A student's folder in the pretend Box. */
+export const handedIn: { id: string; name: string; data: Buffer; at: string }[] = [];
+export const handIn = (name: string, step: string) => handedIn.push({ id: `zip${handedIn.length}`, name, at: new Date(Date.now() + handedIn.length * 1000).toISOString(), data: pack({ 'sum/index.html': page(step), 'sum/node_modules/x.js': 'no', '__MACOSX/sum/index.html': 'no' }) });
 function answer(prompt: string): unknown {
   if (prompt.includes('For each problem below')) return { questions: [...prompt.matchAll(/^PROBLEM ([\w-]+)$/gm)].map(([, id]) => ({ id, ask: `Added for ${id}?`, listenFor: 'Something true.' })) };
   if (prompt.includes('Which of those old problems')) {
@@ -57,6 +62,9 @@ export const standIns = createServer((req, res) => {
     }
     if (url.endsWith('/documents/upsert')) { seen.memories.push(...JSON.parse(raw.toString()).documents); return void json({ upserted_count: 1 }); }
     if (url.endsWith('/documents/search')) return void json({ matches: seen.memories });
+    if (url.startsWith('/box/2.0/folders/folder-Red%20Pen/items') || url.startsWith('/box/2.0/folders/folder-Red Pen/items')) return void json({ entries: [{ type: 'folder', id: 'folder-Bola', name: 'Bola' }] });
+    if (url.startsWith('/box/2.0/folders/folder-Bola/items')) return void json({ entries: handedIn.map((z) => ({ type: 'file', id: z.id, name: z.name, sha1: createHash('sha1').update(z.data).digest('hex'), modified_at: z.at })) });
+    if (/^\/box\/2\.0\/files\/zip\d+\/content$/.test(url)) return void res.end(handedIn.find((z) => url.includes(`/${z.id}/`))!.data);
     if (url === '/box/2.0/folders') return void json({ id: `folder-${JSON.parse(raw.toString()).name}` }, 201);
     if (url.startsWith('/box/upload/files/')) {
       seen.boxVersions++;

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { JUDGE, PLAN, ask, spent } from './ai.js';
 import * as box from './box.js';
 import { filmIt } from './film.js';
-import { download } from './github.js';
+import { download } from './work.js';
 import * as lab from './lab.js';
 import * as memory from './memory.js';
 import { QUESTION, RULES, STEPS, numbered, picture, project, seen } from './prompts.js';
@@ -18,7 +18,7 @@ const SURE = 70;
 export async function mark(s: Submission, knownMistakes: string[]): Promise<void> {
   const paid = spent();
   stage(s, 'reading');
-  const opened = await lab.open(await download(s.repo, s.sha));
+  const opened = await lab.open(await download(s, s.sha));
   const code = numbered(opened.files);
   s.opened = opened.how;
   s.tries = [];

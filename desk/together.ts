@@ -1,6 +1,6 @@
 // "Before and after": the student's old version on the lab and the new version on a copy of it, with the same clicks at the same time.
 // The two computers start out identical, so the student's change is the only difference. No AI is asked.
-import { download } from './github.js';
+import { download } from './work.js';
 import { type Lab, mainLab, labAt } from './lab.js';
 import { cleanLab } from './reset.js';
 import { load, save, saveClip } from './store.js';
@@ -23,7 +23,7 @@ export async function together(s: Submission, id: string): Promise<void> {
     save(now);
   };
   const run = async (on: Lab, sha: string, side: 'before' | 'after', good: boolean) => {
-    const opened = await on.open(await download(s.repo, sha));
+    const opened = await on.open(await download(s, sha));
     if (!opened.ok) throw new Error(`The version from ${side} the change could not be opened`);
     const title = good ? 'Fixed: the same clicks, on the new version' : side === 'before' ? 'Before: the first version' : f.title;
     const u = await on.use(`${s.id}-${side}-${f.id}`, f.steps, f.seed, s.fakes, { title, show: f.show, console: f.console, zoom: f.zoom, good });

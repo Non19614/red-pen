@@ -10,7 +10,7 @@ import path from 'node:path';
 import test, { after, before } from 'node:test';
 import type { Drill, Submission } from '../desk/types.js';
 import { readLink, latest } from '../desk/github.js';
-import { github, seen, standIns } from './stand-ins.js';
+import { github, handIn, seen, standIns } from './stand-ins.js';
 
 const PORT = 8190;
 const DESK = `http://127.0.0.1:${PORT}`;
@@ -33,7 +33,7 @@ before(async () => {
   await new Promise<void>((r) => standIns.listen(0, '127.0.0.1', r));
   const fake = `http://127.0.0.1:${(standIns.address() as AddressInfo).port}`;
   const dir = mkdtempSync(path.join(tmpdir(), 'desk-'));
-  env = { ...process.env, PORT: String(PORT), DATA_DIR: dir, SPENT_FILE: path.join(dir, 'spent.txt'), LAB_URL: process.env.LAB_URL ?? 'http://127.0.0.1:8080', AI_BASE: `${fake}/ai`, PINECONE_BASE: `${fake}/pinecone`, BOX_BASE: `${fake}/box`, GITHUB_URL: fake, CODELOAD_URL: fake, TEACHER_CODE: 'test-code', JUDGE_CODE: 'judge-code', JUDGE_PROJECTS: '1', WATCH_MINUTES: '0.05' };
+  env = { ...process.env, PORT: String(PORT), DATA_DIR: dir, SPENT_FILE: path.join(dir, 'spent.txt'), LAB_URL: process.env.LAB_URL ?? 'http://127.0.0.1:8080', AI_BASE: `${fake}/ai`, PINECONE_BASE: `${fake}/pinecone`, BOX_BASE: `${fake}/box`, GITHUB_URL: fake, CODELOAD_URL: fake, TEACHER_CODE: 'test-code', HAND_IN: 'on', JUDGE_CODE: 'judge-code', JUDGE_PROJECTS: '1', WATCH_MINUTES: '0.05' };
   desk = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
     cwd: path.join(import.meta.dirname, '../desk'), stdio: 'inherit',
     env,
@@ -138,6 +138,22 @@ test('older problems get a question, within a spending cap, and nothing else cha
   assert.deepEqual({ ...now.findings[0], question: 0 }, { ...before.findings[0], question: 0 });
 });
 
+test('a zip put in Box is marked, answered with a note, and a second zip turns the fault into fixed', async () => {
+  handIn('sum.zip', '2');
+  // Red Pen looks by itself every few seconds in this test, so either this press or its own look may be the one that finds it.
+  assert.equal(((await (await post('/api/box', {}, 'no code')).json()) as { on: boolean }).on, true);
+  let added: Submission | undefined;
+  for (let i = 0; i < 60 && !added; i++) { added = (await get<Submission[]>('/api/submissions')).find((s) => s.box); if (!added) await new Promise((r) => setTimeout(r, 500)); }
+  assert.ok(added, 'the zip was found');
+  const one = await until(added.id, () => true);
+  assert.equal(one.student, 'Bola');
+  assert.equal(one.findings[0].status, 'broken');
+  assert.equal(one.box!.note, '77');
+  handIn('sum (1).zip', '1'); // nobody presses anything this time
+  const two = await until(added.id, (s) => s.findings[0].looks.length > 1);
+  assert.equal(two.findings[0].status, 'fixed');
+  assert.notEqual(two.findings[0].looks[0].sha, two.findings[0].looks[1].sha);
+});
 test('a sleeping lab is woken before it is wiped, and a lab that cannot be wiped is never used', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'reset-'));
   const wipe = path.join(dir, 'wipe.mjs'); // refuses while the lab sleeps, as the real one does

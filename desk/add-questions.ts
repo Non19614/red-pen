@@ -1,7 +1,7 @@
 // One-off: writes "Ask them this" for problems found before Red Pen asked such questions. One small AI call for each student.
 // Stops before it has spent MAX_USD. Safe to run again: it only fills what is missing.
 import { JUDGE, ask, spent } from './ai.js';
-import { download } from './github.js';
+import { download } from './work.js';
 import * as lab from './lab.js';
 import { QUESTION, RULES, numbered, project } from './prompts.js';
 import { cleanLab } from './reset.js';
@@ -19,7 +19,7 @@ for (const s of all().reverse()) {
   const used = spent() - before;
   if (used > MAX - 0.04) { console.log(`Stopped at $${used.toFixed(2)}, to stay under $${MAX.toFixed(2)}. ${s.student} and the rest have none yet.`); break; }
   await cleanLab();
-  const { files } = await lab.open(await download(s.repo, s.sha));
+  const { files } = await lab.open(await download(s, s.sha));
   const { value } = await ask<{ questions: ({ id: string } & Question)[] }>(JUDGE, RULES, [
     project(numbered(files)),
     { text: `For each problem below, write ${QUESTION}\nMake the questions different from each other. For a fixed problem, ask about the code as it is now.\n\n${need.map((f) => `PROBLEM ${f.id}\n${f.status}: ${f.title}\n${f.cause}`).join('\n\n')}\n\nJSON: {"questions":[{"id":"","ask":"","listenFor":""}]}` },

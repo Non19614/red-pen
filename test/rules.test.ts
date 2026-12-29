@@ -1,5 +1,6 @@
 // The rules Red Pen must never break, checked one by one. No browser, no keys, no AI, no cost: every address is answered here.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
@@ -32,11 +33,14 @@ const access = await import('../desk/access.js');
 const ai = await import('../desk/ai.js');
 const memory = await import('../desk/memory.js');
 const box = await import('../desk/box.js');
+const handin = await import('../desk/handin.js');
+const zip = await import('../desk/zip.js');
 const { sharedMistakes } = await import('../desk/class.js');
 const { drill, lastDrill } = await import('../desk/drill.js');
 const { recheck } = await import('../desk/recheck.js');
 const { together, versions } = await import('../desk/together.js');
 const { numbered, project } = await import('../desk/prompts.js');
+const works = await import('../desk/work.js');
 const words = await import('../web/src/words.js');
 
 const finding = (more: Partial<Finding> = {}): Finding => ({ id: 'f1', title: 'Adds wrong', note: 'It adds 2.', cause: 'app.js line 3', hint: 'Look at the plus.', expected: 'It adds 1.', steps: [], seed: 1, status: 'broken', looks: [], ...more });
@@ -148,6 +152,44 @@ describe('proof in Box', () => {
   test('uses the Red Pen folder that is already there', async () => { shelf(); await box.keep('Ada', 'counter', 'Adds wrong', mp4); assert.ok(asked.some((a) => a.body.includes('"parent":{"id":"top"}'))); });
   test('takes signs out of names that a file name may not have', async () => { shelf(); await box.keep('A/B', 'x:y', '5 / 0 = shows "0"?', mp4); assert.ok(names.every((n) => !/[\\/:*?"<>|]/.test(n)), names.join(', ')); });
   test('adds a new version to the same file after a fix', async () => { shelf(); assert.deepEqual(await box.keep('Ada', 'counter', 'Adds wrong', mp4, '77'), { file: '77', version: 'v9' }); assert.ok(asked.some((a) => a.url.endsWith('/upload/files/77/content'))); });
+});
+
+describe('handing in through Box', () => {
+  const site = zip.pack({ 'app/index.html': '<h1>Hi</h1>' });
+  const sha = (b: Uint8Array) => createHash('sha1').update(b).digest('hex');
+  let shelf: { id: string; name: string; data: Buffer; at: string }[] = [];
+  let folders: string[] = [];
+  let sent: { name: string; text: string }[] = [];
+  const open = () => { sent = []; reply = (u, init) => {
+    if (u.endsWith('/2.0/folders')) return json({ id: `new-${(JSON.parse(String(init.body)) as { name: string }).name}` });
+    const at = u.match(/folders\/([^/]+)\/items/)?.[1];
+    if (at === 'new-Red Pen' || at === 'top') return json({ entries: folders.map((name, i) => ({ type: 'folder', id: `${900 + name.length}${i}`, name })) });
+    if (at) return json({ entries: shelf.map((x) => ({ type: 'file', id: x.id, name: x.name, sha1: sha(x.data), modified_at: x.at })) });
+    if (u.endsWith('/content') && init.method !== 'POST') return new Response(shelf.find((x) => u.includes(`/files/${x.id}/`))!.data as never);
+    if (u.includes('/upload/')) { const f = init.body as FormData; sent.push({ name: (JSON.parse(String(f.get('attributes'))) as { name: string }).name, text: 'text' }); return json({ entries: [{ id: 'note' }] }); }
+    return undefined; }; };
+  const done = (s: Submission) => { store.save(Object.assign(s, { state: 'done', sha: s.box!.sha })); };
+  for (const [a, b] of [['Calculator.zip', 'calculator (2).zip'], ['my_timer.zip', 'My Timer v3 final.zip'], ['todo-main.zip', 'todo.zip']]) test(`knows that ${a} and ${b} are one project`, () => assert.equal(handin.projectOf(a), handin.projectOf(b)));
+  test('keeps different projects apart', () => assert.notEqual(handin.projectOf('calculator.zip'), handin.projectOf('timer.zip')));
+  test('finds a zip once, and a new zip as the next version', async () => {
+    folders = ['Zed']; shelf = [{ id: 'z1', name: 'sum.zip', data: site, at: '2026-12-29T10:00:00Z' }]; open();
+    const [s] = await handin.lookInBox();
+    assert.equal(s.student, 'Zed'); assert.ok(!s.repo.includes('Zed'), 'no name goes to Pinecone'); done(s);
+    assert.equal((await handin.lookInBox()).length, 0);
+    shelf.push({ id: 'z2', name: 'sum (1).zip', data: zip.pack({ 'app/index.html': '<h1>Hello</h1>' }), at: '2026-12-29T11:00:00Z' });
+    const [next] = await handin.lookInBox();
+    assert.equal(next.id, s.id); assert.notEqual(next.box!.sha, s.sha);
+    assert.deepEqual(Buffer.from(await works.download(next, s.sha)), site); // the first version is still there
+  });
+  test('refuses a zip without a web page, tells the student once, and asks no AI', async () => {
+    folders = ['Yan']; shelf = [{ id: 'p1', name: 'photos.zip', data: zip.pack({ 'cat.txt': 'x' }), at: '2026-12-29T10:00:00Z' }]; open();
+    assert.equal((await handin.lookInBox()).length, 0); assert.equal((await handin.lookInBox()).length, 0);
+    assert.deepEqual(sent.map((x) => x.name), ['About photos.zip.txt']); assert.ok(!asked.some((a) => a.url.startsWith('http://ai')));
+  });
+  test('leaves its own test folders alone', async () => { folders = ['check 10-00']; shelf = [{ id: 'q', name: 'a.zip', data: site, at: '2026-12-29T10:00:00Z' }]; open(); assert.equal((await handin.lookInBox()).length, 0); });
+  test('does not call a damaged file a project', () => { assert.match(zip.refuse(new Uint8Array(40))!, /not a zip/); assert.match(zip.refuse(site.subarray(20))!, /zip/); assert.equal(zip.refuse(site), undefined); });
+  test('the note for the student does not give away the cause or the teacher’s question', () => { const t = handin.letter(work({ findings: [finding({ question: { ask: 'SECRET?', listenFor: 'SECRET' } })] })); assert.ok(t.includes('Look at the plus.')); assert.ok(!t.includes('app.js') && !t.includes('SECRET')); });
+  test('does not open a version whose name is not a version', async () => { await assert.rejects(works.download(work({ box: { folder: 'f', project: 'p', sha: 'x' } }), '../../secret')); });
 });
 
 describe('the cheating project', () => {

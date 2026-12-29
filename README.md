@@ -86,6 +86,8 @@ Before building on forking we tested it on our own Sprites, with the pass marks 
 
 **Pinecone remembers ways to break things.** It keeps the clicks that broke earlier projects, with no student names. When a similar project comes in, Red Pen tries those clicks on it. On Student 5, press **Learned from Student 2** to see one: the old break, the clicks it kept, how close it was by meaning, by words and by code, and the new project breaking the same way.
 
+**No GitHub? Box is enough.** A student puts a zip of their project in their own Box folder. Red Pen finds it, and puts the clips and a note for the student back in that folder. The note gives a hint, not the answer. A second zip of the same project is treated as a new version. A zip with no web page in it is sent back with a reason, before any AI is used. I tested this on the real Box with `./handin-test.sh` ([PASS-HANDIN.md](PASS-HANDIN.md)).
+
 **Box keeps the proof.** Every student has a folder. When a fix is pushed, the new clip becomes a new version of the same file, so before and after stay together.
 
 **There is a spending limit.** The desk counts the cost of every AI call and stops at the limit, even after a restart.
@@ -100,9 +102,9 @@ cd red-pen
 ./test.sh
 ```
 
-There are 79 tests. 69 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
+There are 90 tests. 79 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
 
-The other 10 go through the whole journey with a real browser: a problem is found, filmed and remembered, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone and Box are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
+The other 11 go through the whole journey with a real browser: a problem is found, filmed and remembered, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone and Box are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
 
 ## Set up your own
 

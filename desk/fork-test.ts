@@ -1,7 +1,7 @@
 // The small test behind PASS-FORK.md. It does not touch the page or the notebook. Only a copy called red-pen-twin is made and deleted.
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
-import { download } from './github.js';
+import { download } from './work.js';
 import { load } from './store.js';
 import type { Opened, Use } from './types.js';
 
@@ -45,7 +45,7 @@ if (process.argv[2] === 'copy') {
   const s = load('student-1-ae7c13')!;
   const f = s.findings.find((x) => x.id === '8adadafe')!;
   const run = async (name: string, sha: string) => {
-    const opened = await post<Opened>(name, '/project', await download(s.repo, sha));
+    const opened = await post<Opened>(name, '/project', await download(s, sha));
     const use = await post<Use>(name, '/use', { id: 'fork-test', steps: f.steps, seed: f.seed, fakes: [] });
     return { ok: opened.ok && use.ok, clock: use.text.match(/\d\d:\d\d/)?.[0] ?? 'no clock' };
   };

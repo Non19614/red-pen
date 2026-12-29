@@ -16,7 +16,8 @@ async function ask<T>(path: string, body?: object): Promise<T> {
   if (!r.ok) throw new Error(answer.error);
   return answer;
 }
-export const getClass = () => Promise.all([ask<Submission[]>('/api/submissions'), ask<Shared[]>('/api/class'), ask<Drill | null>('/api/drill')]);
+export const getClass = () => Promise.all([ask<Submission[]>('/api/submissions'), ask<Shared[]>('/api/class'), ask<Drill | null>('/api/drill'), ask<{ on: boolean }>('/api/box')]);
+export const lookInBox = () => ask<{ on: boolean; found: number }>('/api/box', {});
 export const addWork = (student: string, link: string) => ask<Submission>('/api/submissions', { student, link });
 export const markAgain = (id: string) => ask<Submission>(`/api/submissions/${id}/again`, {});
 export const startDrill = () => ask<Drill>('/api/drill', {});

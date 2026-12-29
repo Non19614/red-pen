@@ -1,7 +1,7 @@
 // The student sent a fix. Do the same clicks again on the new version and say, for each problem: fixed, still broken, or not sure.
 import { JUDGE, ask, spent } from './ai.js';
 import { filmIt } from './film.js';
-import { download } from './github.js';
+import { download } from './work.js';
 import * as lab from './lab.js';
 import { keepInBox } from './mark.js';
 import { RULES, STEPS, numbered, picture, seen } from './prompts.js';
@@ -15,7 +15,7 @@ export async function recheck(s: Submission, sha: string): Promise<void> {
   const paid = spent();
   note(s, 'A new version came in. Doing the same clicks again');
   stage(s, 'reading');
-  const opened = await lab.open(await download(s.repo, sha));
+  const opened = await lab.open(await download(s, sha));
   s.sha = sha;
   const code = numbered(opened.files);
   const again = async (f: Finding, steps: Step[]): Promise<Tried> => ({ f, steps, use: await lab.use(`${s.id}-again-${f.id}`, steps, f.seed, s.fakes) });

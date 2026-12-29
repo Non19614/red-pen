@@ -1,4 +1,5 @@
-// Box holds the proof: one file per problem. Version 1 shows it broken. When the student sends a fix, version 2 shows the same clicks again.
+// Box is where students without GitHub hand in their work, and where they get it back.
+// It also holds the proof: one file per problem. Version 1 shows it broken. When the student sends a fix, version 2 shows the same clicks again.
 import { call, connector } from './connectors.js';
 
 const folders = new Map<string, string>();
@@ -14,14 +15,42 @@ async function folder(base: string, name: string, parent: string): Promise<strin
 }
 const clean = (t: string) => t.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 90) || 'Untitled';
 
+const need = async () => { const base = await connector('box'); if (!base) throw new Error('Box is not connected'); return base; };
+export async function projectFolder(student: string, project: string): Promise<string> {
+  const base = await need();
+  return folder(base, clean(project), await folder(base, clean(student), await folder(base, 'Red Pen', '0')));
+}
+export type Item = { id: string; name: string; sha: string; at: string };
+async function items(id: string): Promise<Record<string, string>[]> {
+  const r = await call('GET', `${await need()}/2.0/folders/${id}/items?fields=id,type,name,sha1,modified_at&limit=1000`);
+  if (r.status >= 300) throw new Error(`Box answered ${r.status}`);
+  return r.json.entries ?? [];
+}
+export const studentFolders = async (): Promise<{ id: string; name: string }[]> => (await items(await folder(await need(), 'Red Pen', '0'))).filter((e) => e.type === 'folder').map(({ id, name }) => ({ id, name }));
+export const zips = async (id: string): Promise<Item[]> => (await items(id)).filter((e) => e.type === 'file' && /\.zip$/i.test(e.name) && /^[0-9a-f]{40}$/.test(e.sha1)).map((e) => ({ id: e.id, name: e.name, sha: e.sha1, at: e.modified_at }));
+export async function fetchFile(id: string): Promise<Uint8Array> {
+  const r = await fetch(`${await need()}/2.0/files/${id}/content`, { signal: AbortSignal.timeout(120_000) });
+  if (!r.ok) throw new Error(`Box answered ${r.status}`);
+  if (Number(r.headers.get('content-length')) > 40_000_000) throw new Error('This zip is larger than 40 MB');
+  return new Uint8Array(await r.arrayBuffer());
+}
+/** Saves a text file, or the next version of it. Gives back its id. */
+export async function leaveNote(parent: string, title: string, text: string, existing?: string): Promise<string> {
+  const base = await need();
+  const name = title.replace(/[\\/:*?"<>|]+/g, ' ');
+  const send = (url: string, attributes: object) => { const f = new FormData(); f.append('attributes', JSON.stringify(attributes)); f.append('file', new Blob([text]), name); return call('POST', url, f); };
+  let r = await send(`${base}/upload/files/${existing ? `${existing}/` : ''}content`, existing ? { name } : { name, parent: { id: parent } });
+  if (r.status === 409 && r.json.context_info?.conflicts?.id) r = await send(`${base}/upload/files/${r.json.context_info.conflicts.id}/content`, { name });
+  if (!r.json.entries?.[0]) throw new Error(`Box answered ${r.status}`);
+  return r.json.entries[0].id;
+}
 /** Saves a clip, as a new file or as the next version of an existing one. */
 export async function keep(student: string, project: string, title: string, clip: Uint8Array, existing?: string): Promise<{ file: string; version: string } | undefined> {
   const base = await connector('box');
   if (!base) return undefined;
   const ext = clip[4] === 0x66 && clip[5] === 0x74 ? 'mp4' : 'webm';
   const name = `${clean(title)}.${ext}`;
-  const top = await folder(base, 'Red Pen', '0');
-  const parent = await folder(base, clean(project), await folder(base, clean(student), top));
+  const parent = await projectFolder(student, project);
   const send = (url: string, attributes: object) => {
     const f = new FormData();
     f.append('attributes', JSON.stringify(attributes)); // Box wants the details before the file

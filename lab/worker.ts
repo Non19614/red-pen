@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { inflateRawSync } from 'node:zlib';
 import ffmpeg from '@ffmpeg-installer/ffmpeg';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
 
@@ -19,6 +20,19 @@ function sh(cmd: string, seconds: number, env: Record<string, string> = {}): Pro
     const kill = () => { try { process.kill(-p.pid!, 'SIGKILL'); } catch { /* already gone */ } }; const t = setTimeout(() => { out += '\n[stopped: took too long]'; kill(); }, seconds * 1000);
     p.on('close', (code) => { clearTimeout(t); kill(); done({ code: code ?? 1, out }); });
   });
+}
+
+/** Unpacks a zip into the project folder. If everything sits in one folder, that folder is the project. */
+function unzip(b: Buffer): void {
+  let end = b.length - 22; while (end >= 0 && b.readUInt32LE(end) !== 0x06054b50) end--; if (end < 0) throw new Error('not a zip file');
+  const files: { name: string; data: () => Buffer }[] = []; let at = b.readUInt32LE(end + 16); let left = 80_000_000;
+  for (let n = b.readUInt16LE(end + 10); n > 0; n--) {
+    const [how, size, long, from] = [b.readUInt16LE(at + 10), b.readUInt32LE(at + 20), b.readUInt16LE(at + 28), b.readUInt32LE(at + 42)]; const name = b.toString('utf8', at + 46, at + 46 + long).replace(/\\/g, '/');
+    at += 46 + long + b.readUInt16LE(at + 30) + b.readUInt16LE(at + 32); if (name.endsWith('/') || /(^|\/)(node_modules|__MACOSX|\.git)\//.test(name) || name.endsWith('.DS_Store')) continue;
+    files.push({ name, data: () => { const start = from + 30 + b.readUInt16LE(from + 26) + b.readUInt16LE(from + 28); const raw = b.subarray(start, start + size); const out = how === 0 ? raw : inflateRawSync(raw, { maxOutputLength: left }); left -= out.length; if (left < 0) throw new Error('too large'); return out; } });
+  }
+  const top = files[0]?.name.split('/')[0]; const one = files.length > 0 && files.every((f) => f.name.startsWith(`${top}/`));
+  for (const f of files) { const to = path.resolve(PROJECT, one ? f.name.slice(top.length + 1) : f.name); if (!to.startsWith(PROJECT + path.sep)) continue; mkdirSync(path.dirname(to), { recursive: true }); writeFileSync(to, f.data()); }
 }
 
 /** One rule for every project. Nobody prepares anything by hand. */
@@ -121,7 +135,7 @@ http.createServer(async (q, s) => {
   try {
     if (q.method === 'GET' && q.url === '/health') return json({ ok: true, node: process.version });
     if (q.method === 'POST' && q.url === '/project') {
-      const tar = await body(q, 40_000_000); slow(); return json(await alone(async () => { rmSync(WORK, { recursive: true, force: true }); mkdirSync(PROJECT, { recursive: true }); const f = path.join(WORK, 'p.tgz'); writeFileSync(f, tar); const x = await sh(`tar xzf ${JSON.stringify(f)} --strip-components=1 --no-same-owner`, 60); if (x.code) return { ok: false, how: 'could not be opened', log: x.out, files: [] }; rmSync(path.join(PROJECT, 'node_modules'), { recursive: true, force: true }); const t = Date.now(); const files = sources(); const p = await prepare(); return { ...p, seconds: (Date.now() - t) / 1000, files }; }));
+      const tar = await body(q, 40_000_000); slow(); return json(await alone(async () => { rmSync(WORK, { recursive: true, force: true }); mkdirSync(PROJECT, { recursive: true }); const f = path.join(WORK, 'p.tgz'); writeFileSync(f, tar); let x = { code: 0, out: '' }; if (tar.subarray(0, 2).toString() === 'PK') try { unzip(tar); } catch (e) { x = { code: 1, out: (e as Error).message }; } else x = await sh(`tar xzf ${JSON.stringify(f)} --strip-components=1 --no-same-owner`, 60); if (x.code) return { ok: false, how: 'could not be opened', log: x.out, files: [] }; rmSync(path.join(PROJECT, 'node_modules'), { recursive: true, force: true }); const t = Date.now(); const files = sources(); const p = await prepare(); return { ...p, seconds: (Date.now() - t) / 1000, files }; }));
     }
     if (q.method === 'POST' && q.url === '/use') { const { steps, id, seed, fakes, film } = JSON.parse((await body(q, 2_000_000)).toString()) as { steps: Step[]; id: string; seed?: number; fakes?: Fake[]; film?: Film }; if (!/^[\w-]{1,60}$/.test(id)) return json({ error: 'bad id' }, 400); slow(); return json(await alone(() => use(steps, id, seed, fakes, film))); }
     const clip = q.method === 'GET' && q.url?.match(/^\/clip\/([\w-]{1,60}\.(?:webm|mp4))$/)?.[1]; if (clip && existsSync(path.join(CLIPS, clip))) { s.writeHead(200, { 'content-type': clip.endsWith('.mp4') ? 'video/mp4' : 'video/webm' }); createReadStream(path.join(CLIPS, clip)).pipe(s); return; }

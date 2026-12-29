@@ -1,7 +1,7 @@
 // One-off, 29 December 2026: explains breaks that memory led to before Red Pen kept the reasons.
 // Opens the version that was marked, asks Pinecone the same question again, and writes down the places. No AI is used. Safe to run again.
 // Breaks learned after this project was marked are left out, because Pinecone could not have brought them back then.
-import { download } from './github.js';
+import { download } from './work.js';
 import * as lab from './lab.js';
 import * as memory from './memory.js';
 import { cleanLab } from './reset.js';
@@ -13,7 +13,7 @@ for (const s of all()) {
   const said = s.log.map((l) => l.text.match(/Remembered (\d+) old problems, (\d+) fit here/)).find(Boolean);
   const later = all().filter((x) => x.addedAt > s.addedAt).map((x) => x.repo);
   await cleanLab();
-  const opened = await lab.open(await download(s.repo, s.findings[0].looks[0].sha));
+  const opened = await lab.open(await download(s, s.findings[0].looks[0].sha));
   const first = await lab.use(`${s.id}-origin`, [], 1, s.fakes);
   const like = memory.question(s.repo, first.text);
   const code = memory.codeWords(opened.files.map((f) => f.text).join('\n'));

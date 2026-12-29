@@ -1,0 +1,84 @@
+// Handing in through Box: a student without GitHub puts a zip in their own folder. Red Pen finds it, marks it, and leaves a note there.
+// Who may put files in a folder is decided in Box, by the teacher who shares it.
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import * as box from './box.js';
+import { DATA, all, note, save, slug } from './store.js';
+import type { Submission } from './types.js';
+import { zipFile } from './work.js';
+import { refuse } from './zip.js';
+
+const A_DAY = Number(process.env.HAND_INS_A_DAY ?? 10); // each one uses AI credit
+const REFUSED = path.join(DATA, 'refused.json');
+/** Switched on by handin-test.sh, and only after every check there has passed. */
+export const isOn = () => process.env.HAND_IN === 'on' || existsSync('../box-on');
+
+/** "Calculator (2).zip", "calculator-v2.zip" and "calculator final.zip" are all the same project. */
+export function projectOf(name: string): string {
+  let t = name.replace(/\.zip$/i, '').toLowerCase().replace(/[^\p{L}\p{N}()]+/gu, '-').replace(/^-+|-+$/g, '');
+  for (let was = ''; was !== t;) { was = t; t = t.replace(/(?:-?\(\d+\)|-v?\d+|-(?:new|newest|final|fixed|fix|copy|main|master))$/, '').replace(/-+$/, ''); }
+  return t.replace(/[()]/g, '').slice(0, 60) || 'project';
+}
+const days: number[] = [];
+function room(): boolean {
+  while (days[0] < Date.now() - 86_400_000) days.shift();
+  return days.length < A_DAY;
+}
+type Refused = Record<string, string>;
+const refused = (): Refused => (existsSync(REFUSED) ? JSON.parse(readFileSync(REFUSED, 'utf8')) : {});
+
+/** Looks once in every student's folder. Gives back the work that must be marked now. "only" is for the test. */
+export async function lookInBox(only?: string): Promise<Submission[]> {
+  const found: Submission[] = [];
+  for (const folder of await box.studentFolders()) {
+    if (only ? folder.name !== only : /^check /i.test(folder.name)) continue; // "check ..." folders belong to Red Pen's own tests
+    const newest = new Map<string, box.Item>();
+    for (const z of await box.zips(folder.id)) { const p = projectOf(z.name); if (!newest.has(p) || newest.get(p)!.at < z.at) newest.set(p, z); }
+    for (const [project, z] of newest) {
+      const old = all().find((s) => s.box?.folder === folder.id && s.box.project === project);
+      if (old && (old.box!.sha === z.sha || old.state === 'waiting' || old.state === 'marking')) continue;
+      if (refused()[z.id] === z.sha || !room()) continue;
+      const zip = await box.fetchFile(z.id);
+      if (createHash('sha1').update(zip).digest('hex') !== z.sha) continue; // changed while we were reading: next time
+      const why = refuse(zip);
+      if (why) {
+        await box.leaveNote(folder.id, `About ${z.name}.txt`, `Hello,\n\nI could not open ${z.name}.\n${why}\n\nRed Pen`);
+        mkdirSync(DATA, { recursive: true });
+        writeFileSync(REFUSED, JSON.stringify({ ...refused(), [z.id]: z.sha }));
+        console.log(`   [${folder.name}] ${z.name} was refused: ${why}`);
+        continue;
+      }
+      // No name in "repo": it is also what Pinecone keeps.
+      const s: Submission = old ?? { id: `${slug(folder.name) || 'student'}-${randomUUID().slice(0, 6)}`, student: folder.name, repo: `box-${folder.id}/${project}`, sha: z.sha, addedAt: new Date().toISOString(), state: 'waiting', findings: [], unfilmed: [], fakes: [], usd: 0, log: [] };
+      s.box = { ...s.box, folder: folder.id, project, sha: z.sha };
+      s.state = 'waiting';
+      save(s);
+      writeFileSync(zipFile(s.id, z.sha), zip);
+      note(s, old ? 'A new zip came in through Box' : 'Came in through Box');
+      days.push(Date.now());
+      found.push(s);
+    }
+  }
+  return found;
+}
+
+/** What the student reads. No answer is given away, and the teacher's own question is left out. */
+export function letter(s: Submission): string {
+  const left = s.findings.filter((f) => f.status !== 'fixed');
+  const fixed = s.findings.filter((f) => f.status === 'fixed');
+  const lines = [`Hello ${s.student},`, ''];
+  if (!s.findings.length) lines.push(s.unfilmed.length ? 'I tried your project. I was not sure about something, so please ask your teacher.' : 'I tried your project and saw nothing wrong. That does not mean it is perfect, so keep testing it yourself.');
+  if (fixed.length) lines.push(fixed.length === 1 ? 'Fixed since last time:' : `${fixed.length} things are fixed since last time:`, ...fixed.map((f) => `  ✓ ${f.expected}`), '');
+  if (left.length) {
+    lines.push(left.length === 1 ? 'One thing to look at:' : `${left.length} things to look at:`, '');
+    left.forEach((f, i) => lines.push(`${i + 1}. ${f.title}${f.status === 'unsure' ? ' (this part changed, so I am not sure any more: ask your teacher)' : ''}`, `   What should happen: ${f.expected}`, `   Hint: ${f.hint}`, ''));
+    lines.push('The clips next to this note show each one.', 'When you have changed something, zip your project again and put it in your folder, like the first time. I will do the same clicks again.', '', 'I am a computer program and I can be wrong. If you think I am, show your teacher.');
+  }
+  return `${lines.join('\n').trimEnd()}\n\nRed Pen\n`;
+}
+export async function answer(s: Submission): Promise<void> {
+  if (!s.box) return;
+  try { s.box.note = await box.leaveNote(await box.projectFolder(s.student, s.repo.split('/')[1]), 'Note from Red Pen.txt', letter(s), s.box.note); note(s, 'Left a note for the student in Box'); }
+  catch (e) { note(s, `Could not leave a note in Box: ${(e as Error).message}`); }
+}
