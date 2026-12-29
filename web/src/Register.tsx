@@ -1,4 +1,5 @@
 // The class page: one line for each student, marked in red pen.
+import { useEffect, useRef } from 'preact/hooks';
 import type { Shared } from '../../desk/class.js';
 import type { Submission } from '../../desk/types.js';
 import { Curl, Mark, Rule, Underline } from './Pen.js';
@@ -13,7 +14,7 @@ export function Register({ all, shared, open, refresh, again }: { all: Submissio
   const together = shared.filter((m) => m.students.length > 1);
   return (
     <>
-      <Opening all={all} />
+      <Opening all={all} first={showFirst(all, shared)} quiet={open.length > 0} />
       <section class="class" aria-label="Class">
         <Rule seed={2} />
         {all.map((s, i) => <Student key={s.id} all={all} n={all.length - i} s={s} open={open[0] === s.id ? open[1] : undefined} refresh={refresh} again={again} />)}
@@ -28,16 +29,40 @@ export function Register({ all, shared, open, refresh, again }: { all: Submissio
   );
 }
 
-function Opening({ all }: { all: Submission[] }) {
+/** The clip a visitor sees first: a real one, of the mistake most students share. */
+function showFirst(all: Submission[], shared: Shared[]): { s: Submission; f: Submission['findings'][number]; clip: string } | undefined {
+  for (const e of shared.flatMap((m) => m.examples)) {
+    const s = all.find((x) => x.id === e.submission);
+    const f = s?.findings.find((x) => x.id === e.finding);
+    const clip = f?.looks.find((l) => l.status === 'broken' && l.clip)?.clip;
+    if (s && f && clip) return { s, f, clip };
+  }
+  return undefined;
+}
+
+function Opening({ all, first, quiet }: { all: Submission[]; first: ReturnType<typeof showFirst>; quiet: boolean }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Half speed, so the clicks can be followed. It stops while a problem is open, so only one clip plays at a time.
+  useEffect(() => { const v = video.current; if (!v) return; v.playbackRate = 0.5; if (quiet || calm) v.pause(); else void v.play().catch(() => 0); }, [quiet, first?.clip]);
   const need = all.filter((s) => !working(s) && (toFix(s) || s.unfilmed.length || s.state === 'failed')).length;
   const marked = all.filter((s) => s.tried !== undefined).length;
   return (
-    <section class="opening-words">
-      <h1>{all.length ? <>{plural(marked, 'project')} marked. <Underline>{need ? `${need} need${need === 1 ? 's' : ''} you.` : 'All fixed.'}</Underline></> : <>Watch your students’ projects <Underline>break.</Underline></>}</h1>
-      <div>
-        <p>Red Pen uses each project like a real person until something breaks, then films it for you.</p>
-        <p class="hint"><Curl up={!all.length} />{all.length ? 'Press a mark to watch it happen' : 'Add a name and a GitHub link above'}</p>
+    <section class={`opening-words ${first ? 'with-clip' : ''}`}>
+      <div class="opening-left">
+        <h1>{all.length ? <>{plural(marked, 'project')} marked. <Underline>{need ? `${need} need${need === 1 ? 's' : ''} you.` : 'All fixed.'}</Underline></> : <>Watch your students’ projects <Underline>break.</Underline></>}</h1>
+        <div>
+          <p>Red Pen uses each project like a real person until something breaks, then films it for you.</p>
+          <p class="hint"><Curl up={!all.length} />{all.length ? 'Press a mark to watch it happen' : 'Add a name and a GitHub link above'}</p>
+        </div>
       </div>
+      {first && (
+        <a class="taped first-clip" href={`#${first.s.id}/${first.f.id}`} aria-label={`Open this problem: ${first.f.title}`}>
+          <span class="tape" aria-hidden="true" />
+          <span class="photo"><video ref={video} src={`/clips/${first.s.id}/${first.clip}`} muted loop playsInline preload="auto" /></span>
+          <span class="first-words"><Mark kind={first.f.status} /><span>{first.f.title}<small>{first.s.student}, {projectName(first.s)}. Half speed.</small></span></span>
+        </a>
+      )}
     </section>
   );
 }
