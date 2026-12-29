@@ -27,9 +27,17 @@ export type Status = 'broken' | 'fixed' | 'unsure';
 export type Look = { sha: string; at: string; status: Status; clip?: string; note?: string; boxVersion?: string };
 /** A question for a talk with the student. It helps the teacher hear if they understand their code. It proves nothing by itself. */
 export type Question = { ask: string; listenFor: string };
+/** Why an old break was tried here. Places start at 1. A missing place means Pinecone found nothing in common in that way. */
+export type Origin = {
+  /** the old break, by the id it has in Pinecone and in the notebook */ id: string; at: string;
+  /** how many old breaks Pinecone brought back, and how many of them fitted this project */ brought: number; fitted: number;
+  /** out of how many old projects and breaks */ projects: number; breaks: number;
+  /** place of the old project */ meaning?: number; words?: number; /** place of the old break itself */ code?: number;
+  /** the places were worked out after the project was marked */ later?: boolean;
+};
 export type Finding = {
   id: string; title: string; note: string; cause: string; hint: string; expected: string; steps: Step[]; seed: number; show?: Show; console?: boolean; zoom?: number;
-  status: Status; looks: Look[]; mistake?: string; boxFile?: string; /** the earlier break that made Red Pen try this */ remembered?: string;
+  status: Status; looks: Look[]; mistake?: string; boxFile?: string; /** the earlier break that made Red Pen try this */ remembered?: string; origin?: Origin;
   replay?: Replay;
   together?: Together;
   question?: Question;

@@ -1,4 +1,4 @@
-import type { Submission } from '../../desk/types.js';
+import type { Finding, Step, Submission } from '../../desk/types.js';
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const projectName = (s: Submission) => s.repo.split('/')[1].replace(/[-_]+/g, ' ');
@@ -15,3 +15,18 @@ export function stateOf(s: Submission): { text: string; tone: '' | 'broken' | 'f
   return { text: s.findings.length ? 'All fixed' : 'Nothing broke', tone: 'fixed' };
 }
 export const noteForStudent = (f: Submission['findings'][number]) => `${f.title}\n\nWhat should happen: ${f.expected}\n\nHint: ${f.hint}`;
+/** Finds an old break in the notebook. Pinecone itself keeps no names. */
+export function breakIn(all: Submission[], id: string): { s: Submission; f: Finding } | undefined {
+  for (const s of all) { const f = s.findings.find((x) => x.id === id); if (f) return { s, f }; }
+  return undefined;
+}
+export const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+/** One step, as short as a key on a keyboard. */
+export function stepWord(s: Step): string {
+  if (s.do === 'click') return s.text ?? s.css ?? 'click';
+  if (s.do === 'press') return s.value ?? 'key';
+  if (s.do === 'type') return `type ${s.value ?? ''}`.trim();
+  if (s.do === 'wait') return `wait ${(s.ms ?? 0) / 1000} s`;
+  if (s.do === 'burst') return (s.keys ?? []).join(' ');
+  return [s.do, s.value ?? s.path ?? s.text ?? ''].join(' ').trim();
+}

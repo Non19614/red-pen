@@ -35,7 +35,8 @@ export async function mark(s: Submission, knownMistakes: string[]): Promise<void
   const { about, checks } = await plan(opened.ok ? '' : opened.log, code, first);
   s.about = about;
   const source = opened.files.map((f) => f.text).join('\n');
-  const past = await memory.recall(`${s.repo.split('/')[1]}. ${first.text}`, memory.codeWords(source), s.repo).catch((e: Error) => { note(s, `Could not reach its memory: ${e.message}`); return []; });
+  const like = memory.question(s.repo, first.text);
+  const past = await memory.recall(like, memory.codeWords(source), s.repo).catch((e: Error) => { note(s, `Could not reach its memory: ${e.message}`); return []; });
   const added = await fromMemory(code, first, checks, past);
   note(s, `Planned ${checks.length} things to try${past.length ? `. Remembered ${past.length} old problems, ${added.length} fit here` : ''}`);
   checks.push(...added);
@@ -57,7 +58,12 @@ export async function mark(s: Submission, knownMistakes: string[]): Promise<void
   note(s, broken.length ? `${broken.length} looked wrong. Filming each one` : 'Nothing broke');
   for (const [i, t] of broken.entries()) {
     stage(s, 'filming', i, broken.length);
-    await report(s, t, i, past);
+    const f = await report(s, t, i, past);
+    const old = t.check.memory === undefined ? undefined : past[t.check.memory];
+    if (!f || !old) continue;
+    const places = await memory.why(old.id, like, memory.codeWords(source), [s.repo]).catch(() => undefined); // only an explanation: marking goes on without it
+    if (places) f.origin = { id: old.id, at: new Date().toISOString(), brought: past.length, fitted: added.length, ...places };
+    save(s);
   }
   await learn(s, first).catch((e: Error) => note(s, `Could not save to its memory: ${e.message}`));
   s.usd += spent() - paid;
@@ -145,12 +151,12 @@ async function judge(code: string, tried: Tried[], known: string[], last: boolea
 }
 
 /** Films a fault, keeps the clip here and in Box, and adds it to the teacher's note. */
-async function report(s: Submission, t: Tried, i: number, past: memory.Remembered[]): Promise<void> {
+async function report(s: Submission, t: Tried, i: number, past: memory.Remembered[]): Promise<Finding | undefined> {
   const v = t.verdict!;
   const filmed = await filmIt(`${s.id}-film${i}`, {
     film: { title: v.title!, show: v.show, console: v.console }, steps: t.check.steps, seed: t.seed, fakes: s.fakes, note: v.note ?? '', expected: t.check.expected,
   });
-  if (!filmed) { s.unfilmed.push(v.title!); note(s, `Left out, because a clip could not show it: ${v.title}`); return; }
+  if (!filmed) { s.unfilmed.push(v.title!); note(s, `Left out, because a clip could not show it: ${v.title}`); return undefined; }
   const id = randomUUID().slice(0, 8);
   const clip = `${id}-1.mp4`;
   saveClip(s, clip, filmed.clip);
@@ -162,6 +168,7 @@ async function report(s: Submission, t: Tried, i: number, past: memory.Remembere
   s.findings.push(f);
   await keepInBox(s, f, filmed.clip);
   note(s, `Found: ${f.title}`);
+  return f;
 }
 export async function keepInBox(s: Submission, f: Finding, clip: Uint8Array): Promise<void> {
   try {

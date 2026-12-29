@@ -5,7 +5,7 @@ import { Curl, Mark, Rule, Underline } from './Pen.js';
 import { Problem } from './Problem.js';
 import { Spinner, doing } from './Progress.js';
 import { go } from './route.js';
-import { plural, projectName, stateOf, toFix, working } from './words.js';
+import { breakIn, plural, projectName, stateOf, toFix, working } from './words.js';
 
 const SAYS = { broken: 'still broken', fixed: 'fixed', unsure: 'not sure' } as const;
 
@@ -16,7 +16,7 @@ export function Register({ all, shared, open, refresh, again }: { all: Submissio
       <Opening all={all} />
       <section class="class" aria-label="Class">
         <Rule seed={2} />
-        {all.map((s, i) => <Student key={s.id} n={all.length - i} s={s} open={open[0] === s.id ? open[1] : undefined} refresh={refresh} again={again} />)}
+        {all.map((s, i) => <Student key={s.id} all={all} n={all.length - i} s={s} open={open[0] === s.id ? open[1] : undefined} refresh={refresh} again={again} />)}
       </section>
       {together.length > 0 && (
         <section class="teach">
@@ -42,10 +42,12 @@ function Opening({ all }: { all: Submission[] }) {
   );
 }
 
-function Student({ s, n, open, refresh, again }: { s: Submission; n: number; open?: string; refresh: () => void; again: (id: string) => void }) {
+function Student({ s, all, n, open, refresh, again }: { s: Submission; all: Submission[]; n: number; open?: string; refresh: () => void; again: (id: string) => void }) {
   const state = stateOf(s);
   const finding = s.findings.find((f) => f.id === open);
   const changed = s.findings.find((f) => f.status === 'fixed' && f.looks.length > 1);
+  const learned = s.findings.find((f) => f.origin);
+  const from = learned && breakIn(all, learned.origin!.id)?.s.student;
   return (
     <article>
       <div class="line">
@@ -56,6 +58,7 @@ function Student({ s, n, open, refresh, again }: { s: Submission; n: number; ope
             <button key={f.id} aria-expanded={f.id === open} aria-label={`Problem ${i + 1}, ${SAYS[f.status]}: ${f.title}`} title={f.title} onClick={() => go(f.id === open ? '' : `${s.id}/${f.id}`)}><Mark kind={f.status} seed={i + 1} /></button>
           ))}
           {!working(s) && changed && <button class="key small" onClick={() => go(`${s.id}/${changed.id}/together`)}>Before and after</button>}
+          {!working(s) && learned && from && <button class="key small" onClick={() => go(`${s.id}/${learned.id}/learned`)}>Learned from {from}</button>}
           {working(s) && <><span class="busy"><Spinner />{doing(s)}</span><button class="key small" onClick={() => go(`watch/${s.id}`)}>Watch live</button></>}
           {s.state === 'failed' && <><span class="why">{s.why}</span><button class="key small" onClick={() => again(s.id)}>Try again</button></>}
           {s.state === 'done' && !s.findings.length && (s.unfilmed.length
@@ -64,7 +67,7 @@ function Student({ s, n, open, refresh, again }: { s: Submission; n: number; ope
         </div>
         <span class={`now ${state.tone}`}>{state.text}</span>
       </div>
-      {finding ? <Problem key={finding.id} s={s} f={finding} refresh={refresh} /> : <Rule seed={n + 3} />}
+      {finding ? <Problem key={finding.id} s={s} f={finding} all={all} refresh={refresh} /> : <Rule seed={n + 3} />}
     </article>
   );
 }

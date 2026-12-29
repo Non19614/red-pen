@@ -84,7 +84,7 @@ Before building on forking we tested it on our own Sprites, with the pass marks 
 
 **A problem must happen twice.** Red Pen tries every check two times. If it can't make the problem happen and film it, it doesn't report it.
 
-**Pinecone remembers ways to break things.** It keeps the clicks that broke earlier projects, with no student names. When a similar project comes in, Red Pen tries those clicks on it.
+**Pinecone remembers ways to break things.** It keeps the clicks that broke earlier projects, with no student names. When a similar project comes in, Red Pen tries those clicks on it. On Student 5, press **Learned from Student 2** to see one: the old break, the clicks it kept, how close it was by meaning, by words and by code, and the new project breaking the same way.
 
 **Box keeps the proof.** Every student has a folder. When a fix is pushed, the new clip becomes a new version of the same file, so before and after stay together.
 
@@ -100,7 +100,7 @@ cd red-pen
 ./test.sh
 ```
 
-There are 77 tests. 67 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
+There are 79 tests. 69 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
 
 The other 10 go through the whole journey with a real browser: a problem is found, filmed and remembered, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone and Box are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
 

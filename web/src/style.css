@@ -128,6 +128,14 @@ h1 { font-size: clamp(42px, 6.1vw, 84px); line-height: .98; letter-spacing: -.02
 .pair figcaption span { margin-left: auto; color: var(--ink-3); font: 400 15px / 1.4 var(--sans); }
 .pair .blank .pen-mark { width: 72px; height: 72px; opacity: .35; }
 
+/* What an earlier break taught it */
+.why-this { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.why-this h4 { margin-bottom: 14px; font: 400 24px / 1.2 var(--serif); }
+.board .why-this dl { gap: 0; padding: 0; border: 0; }
+.board .why-this dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; padding: 10px 0; border-top: 1px solid rgb(255 255 255 / .25); }
+.clicks { display: flex; flex-wrap: wrap; gap: 6px; }
+.clicks li { min-width: 34px; padding: 7px 9px; border-radius: 6px; background: var(--card); color: var(--ink); font: 600 15px / 1.2 var(--sans); text-align: center; overflow-wrap: anywhere; }
+
 /* The ruler */
 .ruler { width: 100%; max-width: 420px; }
 .ruler p { color: var(--on-board-2); font-size: 15px; }
@@ -242,6 +250,7 @@ dialog .field { display: grid; gap: 4px; }
   .tape.left { left: -12px; }
   .tape.right { right: -10px; }
   .pair { grid-template-columns: minmax(0, 1fr); }
+  .why-this { grid-template-columns: minmax(0, 1fr); }
   .acts, .acts .key { width: 100%; }
   .acts .key { justify-content: center; }
   .taped { transform: rotate(.6deg); }

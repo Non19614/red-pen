@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Finding, Submission } from '../../desk/types.js';
 import { replay } from './api.js';
+import { Learned } from './Learned.js';
 import { Together } from './Together.js';
 import { Mark, Play } from './Pen.js';
 import { Spinner } from './Progress.js';
@@ -10,7 +11,7 @@ import { noteForStudent, projectName } from './words.js';
 
 const TAKE = { broken: 'broken', fixed: 'fixed', unsure: 'not sure' } as const;
 
-export function Problem({ s, f, refresh }: { s: Submission; f: Finding; refresh: () => void }) {
+export function Problem({ s, f, all, refresh }: { s: Submission; f: Finding; all: Submission[]; refresh: () => void }) {
   const clips = f.looks.map((look, i) => ({ name: look.clip, label: i === 0 ? 'First time' : `After fix ${f.looks.length > 2 ? i : ''}`.trim(), kind: look.status })).filter((c) => c.name);
   const live = f.replay?.state === 'done' && f.replay.clip ? { name: f.replay.clip, label: 'Just now', kind: f.status } : undefined;
   const takes = live ? [...clips, live] : clips;
@@ -32,7 +33,7 @@ export function Problem({ s, f, refresh }: { s: Submission; f: Finding; refresh:
   const taped = useRef<HTMLElement>(null);
   const wasBusy = useRef(false);
   const [fresh, setFresh] = useState(false);
-  const show = () => location.hash.endsWith('/together') || taped.current?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  const show = () => /\/(together|learned)$/.test(location.hash) || taped.current?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   useEffect(() => { setFresh(false); wasBusy.current = false; show(); }, [f.id]);
   useEffect(() => {
     if (busy) setFresh(false);
@@ -80,6 +81,7 @@ export function Problem({ s, f, refresh }: { s: Submission; f: Finding; refresh:
         </figcaption>
         {kept > 0 && <p class="kept">{kept === 1 ? 'Kept in Box' : `Kept in Box, versions 1 to ${kept}`}</p>}
       </figure>
+      {f.origin && <Learned s={s} f={f} origin={f.origin} all={all} />}
       {f.looks.length > 1 && f.looks[0].sha !== f.looks.at(-1)!.sha && <Together s={s} f={f} refresh={refresh} />}
     </section>
   );

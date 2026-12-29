@@ -129,6 +129,12 @@ describe('memory in Pinecone', () => {
   test('gives different ideas, not one idea many times', async () => { back(hit('1', { mistake: 'same' }), hit('2', { mistake: 'same' }), hit('3', { mistake: 'new' })); assert.deepEqual((await memory.recall('', '', 'x/y')).map((r) => r.id), ['1', '3']); });
   test('skips a damaged memory', async () => { back(hit('bad', { steps: '{oops' }), hit('good', {})); assert.deepEqual((await memory.recall('', '', 'x/y')).map((r) => r.id), ['good']); });
   test('gives no more than it was asked for', async () => { back(...'abcdefgh'.split('').map((id) => hit(id, {}))); assert.equal((await memory.recall('', '', 'x/y', 3)).length, 3); });
+  test('explains an old break by its place in each kind of search', async () => {
+    const d = (id: string, project: string) => ({ _id: id, fields: { project } });
+    reply = (_u, init) => { const { type, fields } = JSON.parse(String(init.body)).score_by[0]; return json({ matches: type === 'embed' ? [d('own', 'ada/app'), d('a1', 'a/a'), d('a2', 'a/a'), d('b1', 'b/b')] : fields[0] === 'about' ? [d('b1', 'b/b'), d('a1', 'a/a')] : [d('a1', 'a/a')] }); };
+    assert.deepEqual(await memory.why('b1', '', '', ['ada/app']), { projects: 2, breaks: 3, meaning: 2, words: 1, code: undefined });
+  });
+  test('gives no reason for a break that Pinecone no longer has', async () => { back(hit('a', {})); assert.equal(await memory.why('gone', '', '', []), undefined); });
   test('leaves everyday code words out of the search', () => assert.equal(memory.codeWords('function resetTimer() { const x = document; resetTimer(); }'), 'resetTimer'));
 });
 
