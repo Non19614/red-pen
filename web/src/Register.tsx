@@ -29,12 +29,16 @@ export function Register({ all, shared, open, refresh, again }: { all: Submissio
   );
 }
 
-/** The clip a visitor sees first: a real one, of the mistake most students share. */
+/** The clip a visitor sees first: a real one that many students share, and a sum if there is one, because everybody can see that a sum is wrong. */
 function showFirst(all: Submission[], shared: Shared[]): { s: Submission; f: Submission['findings'][number]; clip: string } | undefined {
-  for (const e of shared.flatMap((m) => m.examples)) {
+  const together = shared.flatMap((m) => m.examples);
+  const titleOf = (e: (typeof together)[number]) => all.find((x) => x.id === e.submission)?.findings.find((x) => x.id === e.finding)?.title ?? '';
+  const sums = together.filter((e) => /= shows \S+ instead of \S+$/.test(titleOf(e)));
+  for (const e of [...sums, ...together]) {
     const s = all.find((x) => x.id === e.submission);
     const f = s?.findings.find((x) => x.id === e.finding);
-    const clip = f?.looks.find((l) => l.status === 'broken' && l.clip)?.clip;
+    const again = f?.status === 'broken' && f.replay?.state === 'done' ? f.replay.clip : undefined; // the newest filming of the same clicks
+    const clip = again ?? f?.looks.find((l) => l.status === 'broken' && l.clip)?.clip;
     if (s && f && clip) return { s, f, clip };
   }
   return undefined;
@@ -45,14 +49,15 @@ function Opening({ all, first, quiet }: { all: Submission[]; first: ReturnType<t
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Half speed, so the clicks can be followed. It stops while a problem is open, so only one clip plays at a time.
   useEffect(() => { const v = video.current; if (!v) return; v.playbackRate = 0.5; if (quiet || calm) v.pause(); else void v.play().catch(() => 0); }, [quiet, first?.clip]);
-  const need = all.filter((s) => !working(s) && (toFix(s) || s.unfilmed.length || s.state === 'failed')).length;
+  const left = all.reduce((n, s) => n + toFix(s), 0);
   const marked = all.filter((s) => s.tried !== undefined).length;
   return (
     <section class={`opening-words ${first ? 'with-clip' : ''}`}>
       <div class="opening-left">
-        <h1>{all.length ? <>{plural(marked, 'project')} marked. <Underline>{need ? `${need} need${need === 1 ? 's' : ''} you.` : 'All fixed.'}</Underline></> : <>Watch your students’ projects <Underline>break.</Underline></>}</h1>
+        <h1>Your students’ projects, used until they <Underline>break.</Underline></h1>
         <div>
-          <p>Red Pen uses each project like a real person until something breaks, then films it for you.</p>
+          <p>For people who teach coding. Red Pen clicks through each project like a real person, films what breaks, and gives you a question to ask the student.</p>
+          {all.length > 0 && <p class="so-far">{plural(marked, 'project')} marked so far. {left ? `${plural(left, 'thing')} to fix.` : 'All fixed.'}</p>}
           <p class="hint"><Curl up={!all.length} />{all.length ? 'Press a mark to watch it happen' : 'Add a name and a GitHub link above'}</p>
         </div>
       </div>

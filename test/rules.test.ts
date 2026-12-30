@@ -10,7 +10,7 @@ import type { Finding, Submission, Use } from '../desk/types.js';
 
 const DIR = mkdtempSync(path.join(tmpdir(), 'rules-'));
 Object.assign(process.env, {
-  DATA_DIR: path.join(DIR, 'data'), SPENT_FILE: path.join(DIR, 'spent.json'), LIMIT_USD: '1', TEACHER_CODE: 'teacher-code-1', JUDGE_CODE: 'judge-code-22', JUDGE_PROJECTS: '2',
+  DATA_DIR: path.join(DIR, 'data'), SPENT_FILE: path.join(DIR, 'spent.json'), LIMIT_USD: '1', TEACHER_CODE: 'teacher-code-1', JUDGE_CODE: 'judge-code-22', JUDGE_PROJECTS: '3', JUDGE_EACH: '2',
   GITHUB_URL: 'http://git', CODELOAD_URL: 'http://files', AI_BASE: 'http://ai', PINECONE_BASE: 'http://pine', BOX_BASE: 'http://box', LAB_URL: 'http://lab', LAB_RESET: 'true v20', TWIN_URL: 'http://twin', TWIN_PAUSE: '0.01', API_SOCK: path.join(DIR, 'api.sock'),
 });
 type Reply = (url: string, init: RequestInit) => Response | undefined;
@@ -31,6 +31,7 @@ const github = await import('../desk/github.js');
 const store = await import('../desk/store.js');
 const access = await import('../desk/access.js');
 const ai = await import('../desk/ai.js');
+const { stopAt } = await import('../desk/budget.js');
 const memory = await import('../desk/memory.js');
 const box = await import('../desk/box.js');
 const handin = await import('../desk/handin.js');
@@ -85,14 +86,33 @@ describe('who may spend AI credit', () => {
   test('knows the judge code', () => assert.equal(access.whoIs('judge-code-22'), 'judge'));
   test('refuses a wrong code', () => assert.equal(access.whoIs('teacher-code-2'), undefined));
   test('refuses an empty code', () => assert.equal(access.whoIs(''), undefined));
-  test('counts judge projects on disk and stops at the limit', () => {
-    access.takeJudgeUse(); access.takeJudgeUse();
-    assert.equal(readFileSync(path.join(store.DATA, 'judge-uses.txt'), 'utf8'), '2');
-    assert.throws(() => access.takeJudgeUse(), /all 2 projects/);
+  test('gives each judge a fair share, counts on disk, and stops at the limit', () => {
+    access.takeJudgeUse('judge-one'); access.takeJudgeUse('judge-one');
+    assert.throws(() => access.takeJudgeUse('judge-one'), /had 2 projects marked/);
+    assert.deepEqual([access.judgeLeft('judge-one'), access.judgeLeft('judge-two')], [0, 1]);
+    access.takeJudgeUse('judge-two');
+    assert.deepEqual(JSON.parse(readFileSync(path.join(store.DATA, 'judge-uses.json'), 'utf8')), { 'judge-one': 2, 'judge-two': 1 });
+    assert.throws(() => access.takeJudgeUse('judge-three'), /all 3 projects/);
+  });
+  test('gives a project back if it stopped before it cost anything', () => {
+    access.giveBack('judge-two'); access.giveBack('nobody-here');
+    assert.equal(access.judgeLeft('judge-two'), 1);
+    assert.equal(access.judgeLeft('judge-one'), 0);
+  });
+  test('does not trust a strange word for the browser, so nobody can slip past the count', () => {
+    const real = '0f8b1c2d-1234-4abc-8def-0123456789ab';
+    assert.deepEqual([undefined, ['x'], 'abc', '__proto__', 'constructor', real].map(access.visitor), ['unknown', 'unknown', 'unknown', 'unknown', 'unknown', real]);
   });
 });
 
 describe('the spending limit', () => {
+  test('is set once, on top of what was spent, and never grows by itself', () => {
+    const file = path.join(DIR, 'stop-at.txt');
+    assert.equal(stopAt(4.31, file), 6.11);
+    assert.equal(stopAt(5.9, file), 6.11);
+    assert.equal(stopAt(5.9, file, 0.5), 6.4);
+    assert.throws(() => stopAt(1, file, Number('x')), /number of dollars/);
+  });
   test('does not ask the AI at all once the limit is reached', async () => {
     writeFileSync(process.env.SPENT_FILE!, '{"usd":1}');
     await assert.rejects(ai.ask('m', '', []), /Spending limit reached/);

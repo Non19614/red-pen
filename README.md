@@ -32,6 +32,8 @@ So I built an agent that does those parts, and tells me what to ask when we talk
 
 ![The class page: seven students, each with red crosses for problems and a tick for a fix](docs/pictures/class.jpg)
 
+**Judges:** the code in my submission marks 2 projects of your choice for each of you, 8 in all. Put a GitHub link at the top and press **Mark it**. If Red Pen can't open a project, that one doesn't count.
+
 The projects on the page are public beginner projects from GitHub, some in an older version. Their authors may have improved them since.
 
 ## Does it work?
@@ -91,7 +93,7 @@ Before building on forking we tested it on our own Sprites, with the pass marks 
 
 **Box keeps the proof.** Every student has a folder. When a fix is pushed, the new clip becomes a new version of the same file, so before and after stay together.
 
-**There is a spending limit.** The desk counts the cost of every AI call and stops at the limit, even after a restart.
+**There is a spending limit.** The desk counts the cost of every AI call and stops at the limit, even after a restart. Putting the page live again never raises it.
 
 ## Run the tests
 
@@ -103,7 +105,7 @@ cd red-pen
 ./test.sh
 ```
 
-There are 90 tests. 79 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
+There are 93 tests. 82 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
 
 The other 11 go through the whole journey with a real browser: a problem is found, filmed and remembered, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone and Box are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
 

@@ -54,7 +54,9 @@ video, svg { display: block; }
 .who input { width: 7.5rem; }
 .where input { width: 14.5rem; }
 .add .key { margin-left: 8px; }
-.add .problem-text { flex-basis: 100%; padding: 4px 0 8px; }
+.add .problem-text { width: 0; min-width: 100%; padding: 4px 0 8px; }
+
+.add .judge-left { width: 0; min-width: 100%; padding: 2px 0 8px; color: var(--ink-2); font-size: 15px; }
 .problem-text { color: var(--pen); font-weight: 600; }
 
 /* Opening words */
@@ -72,6 +74,8 @@ h1 { font-size: clamp(42px, 6.1vw, 84px); line-height: .98; letter-spacing: -.02
 .first-words { display: flex; align-items: flex-start; gap: 10px; padding: 12px 6px 0; font: 400 21px / 1.25 var(--serif); }
 .first-words .pen-mark { flex: none; width: 26px; height: 26px; }
 .first-words small { display: block; margin-top: 4px; color: var(--ink-3); font: 400 14.5px / 1.4 var(--sans); }
+
+.opening-words .so-far { margin-top: 14px; }
 
 /* One line for each student */
 .line { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 190px) minmax(0, 1fr) auto; align-items: center; gap: 8px 20px; min-height: 92px; padding: 12px 4px; }

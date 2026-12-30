@@ -103,6 +103,9 @@ test('a judge may add a new project, up to the limit, and nothing else', async (
   const judge = (at: string, body: unknown) => post(at, body, 'judge-code');
   assert.equal((await judge('/api/submissions', { student: 'J', link: 'not a link' })).status, 400); // does not use one up
   assert.equal((await judge(`/api/submissions/${first.id}/again`, {})).status, 403);
+  const code = (c: string) => fetch(`${DESK}/api/code`, { headers: { 'x-teacher-code': c } }).then((r) => r.json());
+  assert.deepEqual(await code('judge-code'), { who: 'judge', left: 1 });
+  assert.deepEqual(await code('wrong'), { who: null, left: null });
   const added = (await (await judge('/api/submissions', { student: 'J', link: 'judge/own' })).json()) as Submission;
   const memories = seen.memories.length;
   const s = await until(added.id, () => true);
@@ -111,6 +114,7 @@ test('a judge may add a new project, up to the limit, and nothing else', async (
   const refused = await judge('/api/submissions', { student: 'J', link: 'judge/two' });
   assert.equal(refused.status, 400);
   assert.match(((await refused.json()) as { error: string }).error, /used for all 1/);
+  assert.deepEqual(await code('judge-code'), { who: 'judge', left: 0 });
 });
 test('the cheating project runs, and its results are never guessed', async () => {
   assert.equal((await post('/api/drill', {}, 'no code')).status, 200);

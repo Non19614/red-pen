@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { Shared } from '../../desk/class.js';
 import type { Drill, Submission } from '../../desk/types.js';
-import { NotAllowed, addWork, getClass, markAgain, teacherCode } from './api.js';
+import { NotAllowed, addWork, checkCode, getClass, type Code, markAgain, teacherCode } from './api.js';
 import { Nib, Play } from './Pen.js';
 import { Cheat } from './Cheat.js';
 import { HandIn } from './HandIn.js';
@@ -10,7 +10,7 @@ import { Register } from './Register.js';
 import { Spinner, doing } from './Progress.js';
 import { go, useRoute } from './route.js';
 import { Watch } from './Watch.js';
-import { working } from './words.js';
+import { plural, working } from './words.js';
 import './style.css';
 
 function App() {
@@ -19,6 +19,9 @@ function App() {
   const [sending, setSending] = useState(false);
   const [wait, setWait] = useState<() => void>(); // what to do once the teacher code is known
   const [said, say] = useState('');
+  const [code, setCode] = useState<Code>();
+  const askCode = () => { if (teacherCode.get()) checkCode().then(setCode, () => 0); };
+  useEffect(askCode, []);
   const route = useRoute();
 
   const refresh = useCallback(() => getClass().then(([all, shared, drill, box]) => { setData({ all, shared, drill: drill ?? undefined, box: box.on }); setLost(false); }, () => setLost(true)), []);
@@ -29,7 +32,7 @@ function App() {
   /** Does something only the teacher may do, and asks for the code if it is needed. */
   const asTeacher = (act: () => Promise<Submission>) => {
     say('');
-    const run = () => { setSending(true); return act().finally(() => setSending(false)).then((s) => { setWait(undefined); void refresh(); go(`watch/${s.id}`); }, (e: Error) => { if (e instanceof NotAllowed) setWait(() => run); else { setWait(undefined); say(e.message); } }); };
+    const run = () => { setSending(true); return act().finally(() => { setSending(false); askCode(); }).then((s) => { setWait(undefined); void refresh(); go(`watch/${s.id}`); }, (e: Error) => { if (e instanceof NotAllowed) setWait(() => run); else { setWait(undefined); say(e.message); } }); };
     void run();
   };
   const watched = route[0] === 'watch' ? data?.all.find((s) => s.id === route[1]) : undefined;
@@ -41,7 +44,7 @@ function App() {
     <div class="wrap">
       <header class="top">
         <a class="name" href="#"><Nib />Red Pen</a>
-        <Add said={said} sending={sending} send={(student, link) => asTeacher(() => addWork(student, link))} />
+        <Add said={said} code={code} sending={sending} send={(student, link) => asTeacher(() => addWork(student, link))} />
       </header>
       <main>
         {lost && <p class="under problem-text" role="status">Red Pen cannot be reached right now. Trying again.</p>}
@@ -61,7 +64,7 @@ function App() {
   );
 }
 
-function Add({ said, sending, send }: { said: string; sending: boolean; send: (student: string, link: string) => void }) {
+function Add({ said, code, sending, send }: { said: string; code?: Code; sending: boolean; send: (student: string, link: string) => void }) {
   const [open, setOpen] = useState(false); // on a phone the form stays folded, so the class comes first
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
@@ -77,6 +80,7 @@ function Add({ said, sending, send }: { said: string; sending: boolean; send: (s
       <label class="field where">GitHub link <input name="link" required autoComplete="off" spellcheck={false} placeholder="github.com/name/project" /></label>
       <button class="key" disabled={sending}><span class="cap">{sending ? <Spinner /> : <Play />}</span>{sending ? 'Sending' : 'Mark it'}</button>
       {said && <p class="problem-text" role="alert">{said}</p>}
+      {!said && code?.who === 'judge' && <p class="judge-left" role="status">{code.left ? `Your judge code works. You can have ${plural(code.left, 'more project', 'more projects')} marked.` : 'You have used your judge projects. Every clip and every button below still works.'}</p>}
     </form>
     </>
   );
@@ -96,7 +100,7 @@ function CodeDialog({ again, close }: { again: () => void; close: () => void }) 
     <dialog ref={box} onClose={close} aria-labelledby="code-title">
       <form onSubmit={submit}>
         <h2 id="code-title">Adding work needs a code</h2>
-        <p>Marking uses the teacher's AI credit, so only the teacher and the judges can add work. Anyone can still press a mark and do its clicks again.</p>
+        <p>Judges: your code is in the Hack-mas submission. It marks 2 projects for each of you. Without a code, you can still open every clip and do its clicks again.</p>
         <label class="field">Teacher or judge code <input name="code" type="password" required autoComplete="current-password" /></label>
         {tried && <p class="problem-text" role="alert">That code is not right.</p>}
         <div class="acts"><button class="key">Continue</button><button type="button" class="key plain" onClick={() => box.current?.close()}>Not now</button></div>

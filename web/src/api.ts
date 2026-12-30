@@ -9,14 +9,21 @@ export const teacherCode = {
   set: (code: string): void => { try { localStorage.setItem(KEY, code); } catch { /* not kept */ } },
 };
 
+/** A random word for this browser, so each judge gets a fair share of the judge code. It says nothing about who they are. */
+const visitor = (): string => {
+  try { const v = localStorage.getItem('red-pen-visitor') ?? crypto.randomUUID(); localStorage.setItem('red-pen-visitor', v); return v; } catch { return ''; }
+};
 async function ask<T>(path: string, body?: object): Promise<T> {
-  const r = await fetch(path, body && { method: 'POST', headers: { 'content-type': 'application/json', 'x-teacher-code': teacherCode.get() }, body: JSON.stringify(body) });
+  const headers = { 'content-type': 'application/json', 'x-teacher-code': teacherCode.get(), 'x-visitor': visitor() };
+  const r = await fetch(path, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
   const answer = (await r.json().catch(() => ({ error: `Red Pen answered ${r.status}` }))) as T & { error?: string };
   if (r.status === 403) throw new NotAllowed(answer.error);
   if (!r.ok) throw new Error(answer.error);
   return answer;
 }
 export const getClass = () => Promise.all([ask<Submission[]>('/api/submissions'), ask<Shared[]>('/api/class'), ask<Drill | null>('/api/drill'), ask<{ on: boolean }>('/api/box')]);
+export type Code = { who: 'teacher' | 'judge' | null; left: number | null };
+export const checkCode = () => ask<Code>('/api/code');
 export const lookInBox = () => ask<{ on: boolean; found: number }>('/api/box', {});
 export const addWork = (student: string, link: string) => ask<Submission>('/api/submissions', { student, link });
 export const markAgain = (id: string) => ask<Submission>(`/api/submissions/${id}/again`, {});

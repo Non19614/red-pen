@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import { takeJudgeUse, whoIs, type Who } from './access.js';
+import { giveBack, judgeLeft, takeJudgeUse, visitor, whoIs, type Who } from './access.js';
+import { spent } from './ai.js';
 import { sharedMistakes } from './class.js';
 import { drill, lastDrill, saveDrill } from './drill.js';
 import { latest as newestOnGitHub, readLink } from './github.js';
@@ -41,7 +42,10 @@ async function work(): Promise<void> {
   }
   working = false;
 }
+/** Which judge sent a project, until it is done. Not kept with the project, because everybody can read that. */
+const sentBy = new Map<string, string>();
 async function handle(s: Submission): Promise<void> {
+  const paid = spent();
   const before = s.sha;
   const marked = s.tried !== undefined;
   s.state = 'marking';
@@ -66,7 +70,10 @@ async function handle(s: Submission): Promise<void> {
     s.why = (e as Error).message;
     if (marked) s.sha = before;
     note(s, `Stopped: ${s.why}`);
+    const judge = sentBy.get(s.id);
+    if (judge && spent() === paid) giveBack(judge);
   }
+  sentBy.delete(s.id);
 }
 /** Looks for zips in Box. Two looks never run at once, and a second one within 15 seconds gets the first one's answer. */
 let looking: Promise<number> | undefined;
@@ -135,7 +142,7 @@ function again(s: Submission): Submission {
   queue(save(s).id);
   return s;
 }
-async function add(who: Who, student: string, link: string): Promise<Submission> {
+async function add(who: Who, judge: string, student: string, link: string): Promise<Submission> {
   const typed = student.trim().slice(0, 50);
   if (!typed) throw new Error("Please write the student's name");
   const guest = who === 'judge';
@@ -149,8 +156,9 @@ async function add(who: Who, student: string, link: string): Promise<Submission>
     return again(same);
   }
   const sha = await newestOnGitHub({ repo, ref }); // a wrong link must not cost a judge one of their projects
-  if (guest) takeJudgeUse();
+  if (guest) takeJudgeUse(judge);
   const s = save({ id: `${slug(name) || 'student'}-${randomUUID().slice(0, 6)}`, student: name, guest: guest || undefined, repo, ref, sha, addedAt: new Date().toISOString(), state: 'waiting', findings: [], unfilmed: [], fakes: [], usd: 0, log: [] });
+  if (guest) sentBy.set(s.id, judge);
   queue(s.id);
   return s;
 }
@@ -190,11 +198,15 @@ createServer(async (req, res) => {
       }
       const who = whoIs(String(req.headers['x-teacher-code'] ?? ''));
       if (!who) return void json(res, 403, { error: 'This needs the teacher code or the judge code.' });
-      if (at === '/api/submissions') return void json(res, 200, await add(who, String(body.student ?? ''), String(body.link ?? '')));
+      if (at === '/api/submissions') return void json(res, 200, await add(who, visitor(req.headers['x-visitor']), String(body.student ?? ''), String(body.link ?? '')));
       if (who !== 'teacher') return void json(res, 403, { error: 'Only the teacher can do this.' });
       const s = load(at.match(/^\/api\/submissions\/([\w-]+)\/again$/)?.[1] ?? '');
       if (!s) return void json(res, 404, { error: 'Not found' });
       return void json(res, 200, again(s));
+    }
+    if (at === '/api/code') {
+      const who = whoIs(String(req.headers['x-teacher-code'] ?? ''));
+      return void json(res, 200, { who: who ?? null, left: who === 'judge' ? judgeLeft(visitor(req.headers['x-visitor'])) : null });
     }
     if (at === '/health') return void json(res, 200, { ok: true });
     if (at === '/api/submissions') return void json(res, 200, all().map(({ log, fakes, ...s }) => ({ ...s, latest: log.at(-1)?.text })));
