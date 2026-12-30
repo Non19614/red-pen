@@ -1,5 +1,5 @@
 // Who may spend AI credit. The teacher may do everything. A judge may have a few new projects marked, and nothing else.
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DATA } from './store.js';
@@ -26,6 +26,9 @@ export function whoIs(given: string): Who | undefined {
   if (!TEACHER || same(given, TEACHER)) return 'teacher';
   return same(given, JUDGE) ? 'judge' : undefined;
 }
+/** The secret part of a student's own link. It opens the questions about one project and nothing else. */
+export const studentKey = (id: string): string => createHmac('sha256', TEACHER || 'no teacher code').update(`talk ${id}`).digest('hex').slice(0, 24);
+export const isStudent = (id: string, given: string): boolean => same(given, studentKey(id));
 /** How many more projects this judge can have marked. */
 export function judgeLeft(who: string): number {
   const u = uses();

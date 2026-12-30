@@ -1,13 +1,14 @@
 // One problem, opened on the green board: what broke on the left, the clip taped up on the right.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Finding, Submission } from '../../desk/types.js';
-import { replay } from './api.js';
+import { NotAllowed, replay, studentLink } from './api.js';
+import { Said } from './Talk.js';
 import { Learned } from './Learned.js';
 import { Together } from './Together.js';
 import { Mark, Play } from './Pen.js';
 import { Spinner } from './Progress.js';
 import { go } from './route.js';
-import { noteForStudent, projectName } from './words.js';
+import { noteForStudent, projectName, readable } from './words.js';
 
 const TAKE = { broken: 'broken', fixed: 'fixed', unsure: 'not sure' } as const;
 
@@ -27,6 +28,9 @@ export function Problem({ s, f, all, refresh }: { s: Submission; f: Finding; all
   const kept = f.looks.filter((l) => l.boxVersion).length;
   const again = () => { say(''); replay(s.id, f.id).then(refresh, (e: Error) => say(e.message)); };
   const copy = () => navigator.clipboard.writeText(noteForStudent(f)).then(() => say('Note copied'), () => say('Your browser did not allow copying'));
+  const [linked, setLinked] = useState('');
+  const makeLink = async () => { const link = await studentLink(s.id, f.id); await navigator.clipboard.writeText(link).then(() => setLinked(`Copied. Only send it to ${s.student}: what they say is kept for you.`), () => setLinked(link)); };
+  const copyLink = () => makeLink().catch((e: Error) => { if (e instanceof NotAllowed) dispatchEvent(new CustomEvent('need-code', { detail: makeLink })); else setLinked(e.message); });
   const watchAgain = () => { const v = screen.current?.querySelector('video'); if (v) { v.currentTime = 0; void v.play(); } };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Bring the clip into view when a problem is opened, and again when a new clip is ready. On a small screen it sits above the button.
@@ -57,7 +61,13 @@ export function Problem({ s, f, all, refresh }: { s: Submission; f: Finding; all
         {f.question && (
           <div class="ask">
             <h3>Ask them this</h3>
-            <p>{f.question.ask}</p>
+            <p>{readable(f.question.ask)}</p>
+            <div class="acts">
+              <button class="key small" onClick={() => go(`talk/${s.id}/${f.id}`)}>Answer it out loud</button>
+              <button class="key small" onClick={copyLink}>Copy link for {s.student}</button>
+            </div>
+            {linked && <p class="linked" role="status">{linked}</p>}
+            {f.talk && <Said s={s} talk={f.talk} />}
             <details><summary>What to listen for</summary><p>{f.question.listenFor}</p><p>AI wrote this from their code. If a student says something else, look before you judge.</p></details>
           </div>
         )}

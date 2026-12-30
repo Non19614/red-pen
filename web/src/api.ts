@@ -1,6 +1,6 @@
 import type { Shared } from '../../desk/class.js';
 import type { Report } from '../../desk/teacher.js';
-import type { Drill, Submission } from '../../desk/types.js';
+import type { Drill, Reply, Submission } from '../../desk/types.js';
 
 export class NotAllowed extends Error {}
 const KEY = 'red-pen-teacher-code';
@@ -22,12 +22,21 @@ async function ask<T>(path: string, body?: object): Promise<T> {
   if (!r.ok) throw new Error(answer.error);
   return answer;
 }
-export const getClass = () => Promise.all([ask<Submission[]>('/api/submissions'), ask<Shared[]>('/api/class'), ask<Drill | null>('/api/drill'), ask<{ on: boolean }>('/api/box'), ask<Report>('/api/report')]);
+export const getClass = () => Promise.all([ask<Submission[]>('/api/submissions'), ask<Shared[]>('/api/class'), ask<Drill | null>('/api/drill'), ask<{ on: boolean; talk: boolean }>('/api/box'), ask<Report>('/api/report')]);
 export type Code = { who: 'teacher' | 'judge' | null; left: number | null };
 export const checkCode = () => ask<Code>('/api/code');
 export const lookInBox = () => ask<{ on: boolean; found: number }>('/api/box', {});
 export const addWork = (student: string, link: string) => ask<Submission>('/api/submissions', { student, link });
 export const markAgain = (id: string) => ask<Submission>(`/api/submissions/${id}/again`, {});
+/** The student's own link. Only the teacher can make it. */
+export const studentLink = (id: string, finding: string) => ask<{ key: string }>(`/api/submissions/${id}/link`).then(({ key }) => `${location.origin}/#talk/${id}/${finding}/${key}`);
+export async function answerQuestion(id: string, finding: string, given: Blob | string, key?: string): Promise<Reply> {
+  const headers = { 'content-type': typeof given === 'string' ? 'application/json' : given.type.split(';')[0], 'x-visitor': visitor(), ...(key ? { 'x-student-key': key } : {}) };
+  const r = await fetch(`/api/submissions/${id}/talk/${finding}`, { method: 'POST', headers, body: typeof given === 'string' ? JSON.stringify({ text: given }) : given });
+  const a = (await r.json().catch(() => ({ error: `Red Pen answered ${r.status}` }))) as Reply & { error?: string };
+  if (!r.ok) throw new Error(a.error);
+  return a;
+}
 export const startDrill = () => ask<Drill>('/api/drill', {});
 export const together = (id: string, finding: string) => ask<Submission>(`/api/submissions/${id}/together/${finding}`, {});
 export const replay = (id: string, finding: string) => ask<Submission>(`/api/submissions/${id}/replay/${finding}`, {});

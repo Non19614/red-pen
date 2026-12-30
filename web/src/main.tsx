@@ -5,18 +5,19 @@ import type { Report } from '../../desk/teacher.js';
 import type { Drill, Submission } from '../../desk/types.js';
 import { NotAllowed, addWork, checkCode, getClass, type Code, markAgain, teacherCode } from './api.js';
 import { Nib, Play } from './Pen.js';
-import { Remembers } from './Agent.js';
+import { Listens, Remembers } from './Agent.js';
 import { Cheat } from './Cheat.js';
 import { HandIn } from './HandIn.js';
 import { Register } from './Register.js';
 import { Spinner, doing } from './Progress.js';
 import { go, useRoute } from './route.js';
+import { TalkPage } from './Talk.js';
 import { Watch } from './Watch.js';
 import { plural, working } from './words.js';
 import './style.css';
 
 function App() {
-  const [data, setData] = useState<{ all: Submission[]; shared: Shared[]; drill?: Drill; box: boolean; report: Report }>();
+  const [data, setData] = useState<{ all: Submission[]; shared: Shared[]; drill?: Drill; box: boolean; talk: boolean; report: Report }>();
   const [lost, setLost] = useState(false);
   const [sending, setSending] = useState(false);
   const [wait, setWait] = useState<() => void>(); // what to do once the teacher code is known
@@ -26,7 +27,7 @@ function App() {
   useEffect(askCode, []);
   const route = useRoute();
 
-  const refresh = useCallback(() => getClass().then(([all, shared, drill, box, report]) => { setData({ all, shared, drill: drill ?? undefined, box: box.on, report }); setLost(false); }, () => setLost(true)), []);
+  const refresh = useCallback(() => getClass().then(([all, shared, drill, box, report]) => { setData({ all, shared, drill: drill ?? undefined, box: box.on, talk: box.talk, report }); setLost(false); }, () => setLost(true)), []);
   const busy = data?.drill?.state === 'waiting' || data?.drill?.state === 'running' || data?.all.some((s) => working(s) || s.findings.some((f) => [f.replay?.state, f.together?.state].some((x) => x === 'waiting' || x === 'running')));
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { const t = setInterval(refresh, busy ? 1500 : 15_000); return () => clearInterval(t); }, [refresh, busy]);
@@ -38,24 +39,33 @@ function App() {
     void run();
   };
   const watched = route[0] === 'watch' ? data?.all.find((s) => s.id === route[1]) : undefined;
+  const talking = route[0] === 'talk' ? data?.all.find((s) => s.id === route[1]) : undefined;
+  const question = talking?.findings.find((f) => f.id === route[2]);
   const running = data?.all.find((s) => s.state === 'marking');
   const tab = running ? `${doing(running)} | Red Pen` : 'Red Pen';
   useEffect(() => { document.title = tab; }, [tab]);
+
+  const home = data && !watched && route[0] !== 'talk';
+  // Any part of the page can ask for the code, and carry on when it is known.
+  useEffect(() => { const f = (e: Event) => { const run = (e as CustomEvent<() => Promise<void>>).detail; setWait(() => () => void run().then(() => setWait(undefined), (x: Error) => { if (!(x instanceof NotAllowed)) setWait(undefined); })); }; addEventListener('need-code', f); return () => removeEventListener('need-code', f); }, []);
 
   return (
     <div class="wrap">
       <header class="top">
         <a class="name" href="#"><Nib />Red Pen</a>
-        <Add said={said} code={code} sending={sending} send={(student, link) => asTeacher(() => addWork(student, link))} />
+        {route[0] !== 'talk' && <Add said={said} code={code} sending={sending} send={(student, link) => asTeacher(() => addWork(student, link))} />}
       </header>
       <main>
         {lost && <p class="under problem-text" role="status">Red Pen cannot be reached right now. Trying again.</p>}
         {!data ? !lost && <p class="opening" role="status"><Spinner />Opening the register</p>
+          : talking && question?.question ? <TalkPage key={question.id} s={talking} f={question} mic={data.talk} link={route[3]} refresh={refresh} />
+          : route[0] === 'talk' ? <p class="opening">This question is not here any more. Please ask your teacher for a new link.</p>
           : watched ? <Watch s={watched} ahead={data.all.filter((s) => s.id !== watched.id && (s.state === 'marking' || (s.state === 'waiting' && s.addedAt < watched.addedAt))).length} />
           : <Register all={data.all} shared={data.shared} report={data.report} open={route} refresh={refresh} again={(id) => asTeacher(() => markAgain(id))} />}
-        {data && !watched && <Remembers r={data.report} all={data.all} />}
-        {data?.box && !watched && <HandIn refresh={refresh} />}
-        {data && !watched && <Cheat d={data.drill} refresh={refresh} />}
+        {home && <Listens r={data.report} all={data.all} />}
+        {home && <Remembers r={data.report} all={data.all} />}
+        {home && data?.box && <HandIn refresh={refresh} />}
+        {home && <Cheat d={data.drill} refresh={refresh} />}
       </main>
       <footer class="places">
         <p><strong>The desk</strong> holds the keys. It never runs student code.</p>
@@ -102,8 +112,8 @@ function CodeDialog({ again, close }: { again: () => void; close: () => void }) 
   return (
     <dialog ref={box} onClose={close} aria-labelledby="code-title">
       <form onSubmit={submit}>
-        <h2 id="code-title">Adding work needs a code</h2>
-        <p>Judges: your code is in the Hack-mas submission. It marks 2 projects for each of you. Without a code, you can still open every clip and do its clicks again.</p>
+        <h2 id="code-title">This needs a code</h2>
+        <p>Judges: your code is in the Hack-mas submission. It marks 2 projects for each of you. Without a code, you can still open every clip, do its clicks again and answer a question out loud.</p>
         <label class="field">Teacher or judge code <input name="code" type="password" required autoComplete="current-password" /></label>
         {tried && <p class="problem-text" role="alert">That code is not right.</p>}
         <div class="acts"><button class="key">Continue</button><button type="button" class="key plain" onClick={() => box.current?.close()}>Not now</button></div>

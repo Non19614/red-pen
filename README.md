@@ -91,7 +91,13 @@ Before building on forking we tested it on our own Sprites, with the pass marks 
 
 **Pinecone remembers ways to break things.** It keeps the clicks that broke earlier projects, with no student names. When a similar project comes in, Red Pen tries those clicks on it. On Student 5, press **Learned from Student 2** to see one: the old break, the clicks it kept, how close it was by meaning, by words and by code, and the new project breaking the same way.
 
+**Students explain their own code out loud.** For each problem, Red Pen has one question about that student's code. They open their own link, hear the question, and answer by speaking. Deepgram turns it into words, and is told which names from their code to expect. AI then checks the idea, never the English. If the main step is missing, it asks one more question. I see "Explained it", "Explained part of it" or "Not yet", with the student's own words. There is no grade. A student who can't speak or has no microphone can type, and the problem can be read out to them.
+
+I tested it first with 10 answers I wrote: 5 right, one of them in Pidgin, and 5 bad, one of them asking for full marks. All 5 right ones were called explained, and none of the bad ones ([PASS-SPOKEN.md](PASS-SPOKEN.md)). Computer voices spoke them. Then I tried it with my own voice. At first it was too hard on a half answer, so I fixed that and added my words to the test. My full answer was heard word for word. I haven't tried it with a class yet. Run it again with `./spoken-test.sh`. On the page, press **Try answering it**. You don't need a code.
+
 **My assignment lives in Box.** I put it, as a PDF, a Word file or a text file, in the folder "What I asked for", named after the project, such as "Maze game". Before Red Pen marks a project with that name, it reads the assignment, tries each thing I asked for, and says which ones work, are broken or are missing. After every project it writes "Who to see first.txt" in my Box. `./brief.sh "briefs/Maze game.pdf"` puts one there.
+
+To see it, press **You asked: 3 of 7 work** on Student 8, a beginner's maze game. I found the true answers first, by playing it with a script. The first run got one of the 7 lines wrong, so I changed the rule and marked it again. The second run got all 7 right. It walked the 98 steps through the maze, won, started again, and filmed the clock running below zero. That run cost 27 cents, 2 more than I allowed ([PASS-BRIEF.md](PASS-BRIEF.md)).
 
 **No GitHub? Box is enough.** A student puts a zip of their project in their own Box folder. Red Pen finds it, and puts the clips and a note for the student back in that folder. The note gives a hint, not the answer. A second zip of the same project is treated as a new version. A zip with no web page in it is sent back with a reason, before any AI is used. On the page, Student 7 came in this way: a beginner's tic tac toe with 4 problems. For the second zip I fixed 2 of them, with AI help, and left 2 broken on purpose. Red Pen gave exactly 2 ✓ and kept 2 ✗ ([PASS-HANDIN.md](PASS-HANDIN.md)).
 
@@ -109,13 +115,13 @@ cd red-pen
 ./test.sh
 ```
 
-There are 106 tests. 95 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
+There are 111 tests. 99 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
 
-The other 11 go through the whole journey with a real browser: a problem is found, filmed and remembered, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone and Box are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
+The other 12 go through the whole journey with a real browser: a problem is found, filmed and remembered, a student explains it, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone, Box and Deepgram are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
 
 ## Set up your own
 
-You need the [Fly.io CLI](https://fly.io/docs/flyctl/install/) with Sprites. Add OpenRouter, Pinecone and Box as connectors, and limit them to Sprites whose name starts with `red-pen-desk`. Then:
+You need the [Fly.io CLI](https://fly.io/docs/flyctl/install/) with Sprites. Add OpenRouter, Pinecone, Box and Deepgram as connectors, and limit them to Sprites whose name starts with `red-pen-desk`. Then:
 
 ```
 ./setup.sh         # makes the two Sprites and locks the lab

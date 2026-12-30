@@ -30,6 +30,8 @@ export function report(all: Submission[], teacher: string, lookedAt?: string): R
     const n = left(first).length;
     if (n) why.push(`${many(n, 'thing')} to fix${order.every((s) => s === first || left(s).length < n) ? ', the most in the class' : ''}.`);
     if (common(first)) why.push(`${common(first) === 1 ? '1 mistake' : `${common(first)} mistakes`} here that other students make too.`);
+    const stuck = left(first).filter((f) => f.talk && f.talk.level !== 'explained').length;
+    if (stuck) why.push(`Could not fully explain ${stuck === 1 ? 'one of these' : `${stuck} of these`} out loud yet.`);
   }
   const lesson = shared.find((m) => m.stillBroken > 0);
   return {
@@ -37,7 +39,7 @@ export function report(all: Submission[], teacher: string, lookedAt?: string): R
     start: first && { id: first.id, student: first.student, finding: clearest(first)?.id, why },
     lesson: lesson && { mistake: lesson.mistake, students: lesson.students },
     canWait: own.filter((s) => s.state === 'done' && !order.includes(s)).map((s) => s.student),
-    did: own.flatMap(deeds).sort((a, b) => b.at.localeCompare(a.at)),
+    did: own.flatMap((s) => [...deeds(s), ...listened(s)]).sort((a, b) => b.at.localeCompare(a.at)),
     memory: {
       breaks: own.reduce((n, s) => n + s.findings.length, 0), projects: own.filter((s) => s.findings.length).length,
       tried: own.reduce((n, s) => n + (s.fromMemory ?? 0), 0), brokeAgain: own.reduce((n, s) => n + s.findings.filter((f) => f.origin || f.remembered).length, 0),
@@ -74,6 +76,9 @@ function deeds(s: Submission): Deed[] {
   }
   return out;
 }
+const HOW = { explained: 'and they explained it', partly: 'and they explained part of it', 'not yet': 'and they could not explain it yet' } as const;
+/** One line for each question a student answered. */
+const listened = (s: Submission): Deed[] => s.findings.flatMap((f) => (f.talk ? [{ at: f.talk.at, id: `${s.id}/${f.id}`, student: s.student, text: `${f.talk.turns.every((t) => t.typed) ? 'Read' : 'Listened to'} ${s.student}’s answer about their ${project(s)}: “${f.talk.turns[0].ask.replace(/`/g, '')}”, ${HOW[f.talk.level]}.` }] : []));
 /** The same thing in words, for a file in the teacher's Box. */
 export function inWords(r: Report): string {
   const lines = [`Hello ${r.teacher},`, ''];

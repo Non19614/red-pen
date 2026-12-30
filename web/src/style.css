@@ -116,7 +116,7 @@ h1 { font-size: clamp(42px, 6.1vw, 84px); line-height: .98; letter-spacing: -.02
 .ask summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer; }
 .ask details p { padding-bottom: 10px; color: var(--ink-2); font-size: 16px; }
 .acts { display: flex; flex-wrap: wrap; gap: 12px; }
-.board .small { min-height: 1.5em; margin-top: -12px; color: var(--on-board-2); font-size: 15px; }
+.board p.small { min-height: 1.5em; margin-top: -12px; color: var(--on-board-2); font-size: 15px; }
 
 .taped { position: relative; padding: 12px 12px 16px; border-radius: var(--card-corner); background: var(--card); color: var(--ink); box-shadow: var(--lift); transform: rotate(1.1deg); }
 .tape { position: absolute; z-index: 1; top: -20px; left: 42%; width: 116px; height: 34px; background: rgb(214 217 208 / .78); transform: rotate(-3.5deg); }
@@ -138,7 +138,7 @@ h1 { font-size: clamp(42px, 6.1vw, 84px); line-height: .98; letter-spacing: -.02
 .together-words { display: grid; gap: 18px; justify-items: start; }
 .together h3 { font-size: clamp(28px, 3.2vw, 40px); line-height: 1.05; letter-spacing: -.02em; }
 .together-words > p { max-width: 68ch; }
-.together .small { margin-top: 0; }
+.board .together p.small { margin-top: 0; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
 .pair figure { padding: 10px 10px 14px; border-radius: var(--card-corner); background: var(--card); color: var(--ink); box-shadow: var(--lift); }
 .pair figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 12px 6px 0; font: 400 20px / 1.3 var(--serif); }
@@ -162,7 +162,7 @@ h1 { font-size: clamp(42px, 6.1vw, 84px); line-height: .98; letter-spacing: -.02
 .asked li small { display: block; margin-top: 2px; color: var(--on-board-2); font: 400 14.5px / 1.4 var(--sans); }
 .asked li > span { color: var(--on-board-2); font-weight: 600; }
 .asked .key.glass { color: var(--white); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .5); }
-.board.asked .small { margin-top: 0; }
+.board.asked p.small { margin-top: 0; }
 .asked .pen-mark { background: var(--card); border-radius: 50%; padding: 6px; }
 
 /* The ruler */
@@ -254,6 +254,36 @@ dialog form { display: grid; gap: 18px; }
 dialog h2 { font-size: 28px; line-height: 1.1; text-wrap: balance; }
 dialog .field { display: grid; gap: 4px; }
 
+/* A student answers a question */
+.talk .lead { max-width: 46ch; margin-top: 20px; color: var(--ink-2); font-size: 18px; }
+.talk .ask { margin-top: 28px; padding: 26px 28px 16px; box-shadow: inset 0 0 0 1px var(--hair); }
+.talk .ask h2 { color: var(--pen); font-size: 20px; line-height: 1.2; }
+.talk .ask > p:not(.problem-text) { font-size: clamp(24px, 2.5vw, 32px); line-height: 1.2; }
+.ask .acts { margin-top: 18px; }
+.ask > p.linked, .ask > p.problem-text { margin-top: 12px; font: 600 15px / 1.45 var(--sans); }
+.square { width: 12px; height: 12px; border-radius: 2px; background: var(--white); }
+.hearing { display: grid; gap: 8px; margin-top: 18px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.loud { display: block; height: 8px; border-radius: 4px; background: var(--hair); overflow: hidden; }
+.loud i { display: block; height: 100%; background: var(--pen); transition: width .1s linear; }
+.talk form { display: grid; justify-items: start; gap: 12px; padding-bottom: 12px; }
+textarea { width: 100%; padding: 12px 14px; border: 1.5px solid var(--pencil); border-radius: var(--control-corner); background: var(--white); color: var(--ink); font: 400 17px / 1.5 var(--sans); resize: vertical; }
+.key.small[disabled] { opacity: .55; }
+.private { max-width: 52ch; margin-top: 16px; }
+.after { margin-top: 24px; }
+.result { margin-top: 28px; }
+.result h2 { display: flex; align-items: center; gap: 12px; font-size: clamp(26px, 2.8vw, 34px); line-height: 1.15; }
+.result h2 .pen-mark { flex: none; }
+.result > p { margin-top: 10px; color: var(--ink-2); overflow-wrap: anywhere; }
+.for-teacher { margin-top: 18px; padding: 14px 0 0; border-top: 1px solid var(--hair); }
+.for-teacher h3 { font-size: 19px; }
+.said { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--hair); }
+.said h4 { display: flex; align-items: center; gap: 8px; margin: 0; font: 400 21px / 1.25 var(--serif); }
+.said .pen-mark { flex: none; width: 24px; height: 24px; }
+.said blockquote { margin: 8px 0 0; font-size: 17px; }
+.said > p { margin-top: 6px; color: var(--ink-2); font-size: 16px; }
+.said details div { padding-bottom: 6px; }
+.talk .taped .key { margin: 12px 6px 0; }
+
 .taped { scroll-margin: 28px; }
 @media (max-width: 1100px) {
   :root { --gutter: 32px; }
@@ -267,6 +297,7 @@ dialog .field { display: grid; gap: 4px; }
   .board { padding-block: 56px; }
   .watch { padding-top: 52px; }
   .taped { order: -1; }
+  .talk .taped { order: 0; }
 }
 @media (max-width: 640px) {
   :root { --gutter: 20px; }

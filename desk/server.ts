@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import { giveBack, judgeLeft, takeJudgeUse, visitor, whoIs, type Who } from './access.js';
+import { giveBack, isStudent, judgeLeft, studentKey, takeJudgeUse, visitor, whoIs, type Who } from './access.js';
 import { spent } from './ai.js';
 import { sharedMistakes } from './class.js';
 import { drill, lastDrill, saveDrill } from './drill.js';
@@ -16,8 +16,10 @@ import { inWords, report } from './teacher.js';
 import { replay } from './replay.js';
 import { cleanLab } from './reset.js';
 import { all, load, note, readClip, save, slug, stage } from './store.js';
+import { answerTo, withTalks } from './talk.js';
 import { together, versions } from './together.js';
 import type { Submission } from './types.js';
+import { canTalk, said, speak } from './voice.js';
 import { latest } from './work.js';
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -91,7 +93,7 @@ function look(): Promise<number> {
 /** Looks for new versions, so a student's fix is re-checked without anyone asking. */
 const TEACHER = process.env.TEACHER_NAME || 'Teacher';
 let watchedAt: string | undefined;
-const teacherReport = () => report(all(), TEACHER, watchedAt);
+const teacherReport = () => report(all().map(withTalks), TEACHER, watchedAt);
 async function watch(): Promise<void> {
   watchedAt = new Date().toISOString();
   await look().catch((e: Error) => console.log(`   Could not look in Box: ${e.message}`));
@@ -170,7 +172,7 @@ async function add(who: Who, judge: string, student: string, link: string): Prom
   return s;
 }
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg' };
 const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'" };
 const json = (res: ServerResponse, status: number, body: unknown) => res.writeHead(status, { ...SAFE, 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
 
@@ -191,9 +193,28 @@ async function read(req: IncomingMessage): Promise<Record<string, unknown>> {
   for await (const c of req) { t += c; if (t.length > 5000) throw new Error('Too long'); }
   return JSON.parse(t || '{}');
 }
+/** A recording from the student's browser: about 90 seconds at most. */
+async function readSound(req: IncomingMessage): Promise<Uint8Array> {
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) { parts.push(c as Buffer); size += (c as Buffer).length; if (size > 3_000_000) throw new Error('This recording is too long. Please keep it under 90 seconds.'); }
+  return Buffer.concat(parts);
+}
 createServer(async (req, res) => {
   try {
     const at = decodeURIComponent(new URL(req.url ?? '/', 'http://desk').pathname);
+    const talk = at.match(/^\/api\/submissions\/([\w-]+)\/talk\/([\w-]+)$/);
+    if (req.method === 'POST' && talk) {
+      const s = load(talk[1]);
+      const f = s?.findings.find((x) => x.id === talk[2]);
+      if (!s || !f) return void json(res, 404, { error: 'Not found' });
+      const key = String(req.headers['x-student-key'] ?? '');
+      if (key && !isStudent(s.id, key)) return void json(res, 403, { error: 'This link is not right. Please ask your teacher for a new one.' });
+      const type = String(req.headers['content-type'] ?? '').split(';')[0];
+      // Another website cannot send either kind on somebody's behalf.
+      const given = /^audio\/(webm|mp4|ogg|mpeg|wav|aac)$/.test(type) ? { sound: await readSound(req), type } : { text: String((await read(req)).text ?? '') };
+      return void json(res, 200, await answerTo(s, f, key ? { student: true } : { visitor: visitor(req.headers['x-visitor']) }, given));
+    }
     if (req.method === 'POST') {
       const body = await read(req);
       if (at === '/api/drill') return void json(res, 200, askDrill());
@@ -216,13 +237,21 @@ createServer(async (req, res) => {
       return void json(res, 200, { who: who ?? null, left: who === 'judge' ? judgeLeft(visitor(req.headers['x-visitor'])) : null });
     }
     if (at === '/health') return void json(res, 200, { ok: true });
-    if (at === '/api/submissions') return void json(res, 200, all().map(({ log, fakes, ...s }) => ({ ...s, latest: log.at(-1)?.text })));
+    if (at === '/api/submissions') return void json(res, 200, all().map(withTalks).map(({ log, fakes, ...s }) => ({ ...s, latest: log.at(-1)?.text })));
     if (at === '/api/drill') return void json(res, 200, lastDrill() ?? null);
-    if (at === '/api/box') return void json(res, 200, { on: isOn() });
+    if (at === '/api/box') return void json(res, 200, { on: isOn(), talk: await canTalk() });
     if (at === '/api/report') return void json(res, 200, teacherReport());
     if (at === '/api/class') return void json(res, 200, sharedMistakes(all()));
-    const s = load(at.match(/^\/(?:api\/submissions|clips)\/([\w-]+)/)?.[1] ?? '');
-    if (at.startsWith('/api/')) return void (s ? json(res, 200, s) : json(res, 404, { error: 'Not found' }));
+    const s = load(at.match(/^\/(?:api\/submissions|clips|say)\/([\w-]+)/)?.[1] ?? '');
+    if (s && at === `/api/submissions/${s.id}/link`) return void (whoIs(String(req.headers['x-teacher-code'] ?? '')) === 'teacher' ? json(res, 200, { key: studentKey(s.id) }) : json(res, 403, { error: 'Only the teacher can copy this link.' }));
+    if (at.startsWith('/said/')) { const sound = said(at.slice(6)); return void (sound ? send(req, res, at, sound) : json(res, 404, { error: 'Not found' })); }
+    if (at.startsWith('/say/')) {
+      const [, id, what] = at.match(/^\/say\/[\w-]+\/([\w-]+)\/(question|problem)\.mp3$/) ?? [];
+      const f = s?.findings.find((x) => x.id === id);
+      const words = what === 'question' ? f?.question?.ask : f && `${f.title}. What should happen: ${f.expected}`;
+      return void (words ? send(req, res, at, await speak(words)) : json(res, 404, { error: 'Not found' }));
+    }
+    if (at.startsWith('/api/')) return void (s ? json(res, 200, withTalks(s)) : json(res, 404, { error: 'Not found' }));
     if (at.startsWith('/clips/')) {
       const names = s ? ['now.jpg', ...s.findings.flatMap((f) => [f.replay?.clip, f.together?.before, f.together?.after, ...f.looks.map((l) => l.clip)])] : [];
       const name = names.find((n) => n && at === `/clips/${s!.id}/${n}`);

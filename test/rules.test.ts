@@ -34,6 +34,8 @@ const ai = await import('../desk/ai.js');
 const { stopAt } = await import('../desk/budget.js');
 const { briefFor, follow, pick, settle } = await import('../desk/brief.js');
 const { wordsIn } = await import('../desk/words.js');
+const { aloud, names } = await import('../desk/voice.js');
+const { understand } = await import('../desk/spoken.js');
 const { inWords, report } = await import('../desk/teacher.js');
 const memory = await import('../desk/memory.js');
 const box = await import('../desk/box.js');
@@ -354,5 +356,28 @@ describe('the assignments in Box', () => {
     assert.equal(brief?.name, 'Maze game');
     assert.match(brief?.text ?? '', /restart button/);
     assert.equal(await briefFor('snake'), undefined);
+  });
+});
+
+describe('talking about the code', () => {
+  test('says names from the code as people do', () => {
+    assert.equal(aloud('What value does `gameOver` have in startGame()?'), 'What value does game over have in start game?');
+    assert.equal(aloud('Press PLAY GAME, then 1 + 2 ='), 'Press PLAY GAME, then 1 + 2 =');
+    assert.deepEqual(names(['playerCurrentIndex moves when movePlayer runs', 'movePlayer again']), ['player current index', 'move player']);
+  });
+  test('almost no words cost nothing and explain nothing', async () => {
+    assert.deepEqual(await understand(finding({}), 'Why?', ' Um. '), { level: 'not yet', quote: '', missed: 'There were almost no words in the recording.', usd: 0 });
+    assert.equal(asked.length, 0);
+  });
+  test("a student's link opens only their own project", () => {
+    assert.ok(access.isStudent('ada-1', access.studentKey('ada-1')));
+    assert.ok(!access.isStudent('bola-2', access.studentKey('ada-1')) && !access.isStudent('ada-1', ''));
+  });
+  test('the teacher hears about it, and who is still stuck comes with the reasons', () => {
+    const talk = { at: '2026-12-30T10:00:00Z', tries: 1, level: 'not yet' as const, turns: [{ ask: 'Why?', said: 'no idea', level: 'not yet' as const, quote: '', missed: '' }] };
+    const s = { id: 'a', student: 'Ada', repo: 'ada/sum', sha: SEEN, addedAt: '2026-12-29T10:00:00Z', state: 'done', findings: [finding({ talk })], unfilmed: [], fakes: [], usd: 0, log: [] } as Submission;
+    const r = report([s], 'Tola');
+    assert.ok(r.start?.why.includes('Could not fully explain one of these out loud yet.'));
+    assert.match(r.did[0].text, /^Listened to Ada’s answer about their sum: “Why\?”, and they could not explain it yet\.$/);
   });
 });

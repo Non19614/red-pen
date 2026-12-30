@@ -2,6 +2,8 @@ import type { Finding, Step, Submission } from '../../desk/types.js';
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const projectName = (s: Submission) => s.repo.split('/')[1].replace(/[-_]+/g, ' ');
+/** A question as people read it, without the marks around code names. */
+export const readable = (t: string) => t.replace(/`/g, '');
 export const working = (s: Submission) => s.state === 'waiting' || s.state === 'marking';
 export const toFix = (s: Submission) => s.findings.filter((f) => f.status !== 'fixed').length;
 

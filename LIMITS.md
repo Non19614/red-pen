@@ -24,6 +24,12 @@
 
 **One project at a time.** Marking took between 24 seconds and 7 minutes for each project so far.
 
-**Only replays are free.** Marking a new project uses AI credit, about 10 to 20 cents. That is why adding one needs a code. The judges' code marks 8 projects in all, 2 for each judge. It tells judges apart by a random word in their browser, so it is a fair share and not a lock. All AI work also stops at a set amount.
+**A spoken answer is a hint, not proof.** AI decides if the idea is right, and it can be wrong both ways. A student could read out somebody else's words. It never says who wrote the code, and it gives no grade. The test used computer voices and 11 answers, and I spoke 3 more myself. A strong accent, a noisy room or a quiet microphone may give wrong words, so the page shows what it heard. It asks in English only. Red Pen doesn't save the recording. Deepgram receives it, and is asked not to train on it.
+
+**The words can be read by anybody who can open the page.** My page is public so that judges can see it, and its students are "Student 1" to "Student 8". For a real class, keep the page private.
+
+**Visitors can try 60 spoken answers in all, 6 each.** After that they can only read. A student gets 3 tries for each question.
+
+**Only replays are free.** Marking a new project uses AI credit, about 10 to 27 cents. That is why adding one needs a code. The judges' code marks 8 projects in all, 2 for each judge. It tells judges apart by a random word in their browser, so it is a fair share and not a lock. All AI work also stops at a set amount.
 
 **Handing in through Box is only as private as the page.** The name of the student's Box folder is shown on the page, and so are the problems and parts of the code. Anyone who can add files to a student's folder can use the teacher's AI credit, up to 10 zips a day. Red Pen's note goes to the student without the teacher reading it first, and it can be wrong. The note says so.

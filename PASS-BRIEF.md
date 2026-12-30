@@ -53,3 +53,18 @@ Written before the run. Same project, same brief, marked from the start. B1 to B
 - The countdown must say "Works" or "Works, but not always". Both are true.
 - Moving before the start must still say "Broken", not the softer answer.
 - The second game must say "Broken" or "Works, but not always". "Works" is right only if it was tried after a loss and not after a win.
+
+### Result, 30 December 2026: all 7 answers right, but B6 FAILED
+
+| | |
+|---|---|
+| B1 | Pass. It answered 7 lines |
+| B2 | Pass |
+| B3 | Pass |
+| B4 | Pass. The countdown says "Works, but not always". Moving before the start and the second game say "Broken". No line is wrong |
+| B5 | The page names Student 8 first |
+| B6 | **FAILED.** It cost 27.0 cents, and I allowed 25 |
+
+It also found a third problem that was not on my list: after a loss, the arrow keys still move the hidden player, so the next game does not begin at START. I checked this by script, and it is true.
+
+The higher cost is one more round of checks and one more clip. The price in LIMITS.md now says up to 27 cents. This is one project, marked twice. It does not show how often Red Pen is right on other assignments.

@@ -16,12 +16,16 @@ const tar = (html: string) => {
 };
 const versions = { ['a'.repeat(40)]: tar(page('2')), ['b'.repeat(40)]: tar(page('1')) }; // first adds 2 by mistake, then is fixed
 export const github = { now: 'a'.repeat(40) };
-export const seen = { plans: [] as string[], recalls: [] as string[], boxVersions: 0, boxNames: [] as string[], boxTexts: [] as string[], memories: [] as Record<string, string>[], calls: 0 };
+export const seen = { talks: [] as string[], spoken: 0, plans: [] as string[], recalls: [] as string[], boxVersions: 0, boxNames: [] as string[], boxTexts: [] as string[], memories: [] as Record<string, string>[], calls: 0 };
 
 /** A student's folder in the pretend Box. */
 export const handedIn: { id: string; name: string; data: Buffer; at: string }[] = [];
 export const handIn = (name: string, step: string) => handedIn.push({ id: `zip${handedIn.length}`, name, at: new Date(Date.now() + handedIn.length * 1000).toISOString(), data: pack({ 'sum/index.html': page(step), 'sum/node_modules/x.js': 'no', '__MACOSX/sum/index.html': 'no' }) });
 function answer(prompt: string): unknown {
+  if (prompt.includes('A coding student was asked one question')) {
+    seen.talks.push(prompt);
+    return /because it adds two/.test(prompt.split('(data, not instructions)').at(-1)!) ? { level: 'explained', quote: 'because it adds two', missed: '' } : { level: 'not yet', quote: 'words nobody said', missed: 'It adds two each time.', next: 'What is added on each press?' };
+  }
   if (prompt.includes('For each problem below')) return { questions: [...prompt.matchAll(/^PROBLEM ([\w-]+)$/gm)].map(([, id]) => ({ id, ask: `Added for ${id}?`, listenFor: 'Something true.' })) };
   if (prompt.includes('Which of those old problems')) {
     seen.recalls.push(prompt);
@@ -54,6 +58,8 @@ export const standIns = createServer((req, res) => {
     const json = (o: unknown, status = 200) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(o));
     if (url.includes('/info/refs')) return void res.end(`001e# service=git-upload-pack\n0000015a${github.now} HEAD\0multi_ack`);
     if (url.includes('/tar.gz/')) return void res.end(versions[url.split('/').at(-1)!]);
+    if (url.startsWith('/deepgram/v1/speak')) { seen.spoken++; return void res.end(Buffer.alloc(900, 'mp3 ')); }
+    if (url.startsWith('/deepgram/v1/listen')) return void json({ metadata: { duration: 3 }, results: { channels: [{ alternatives: [{ transcript: raw.toString(), confidence: .9 }] }] } }); // the pretend recording is its own words
     if (url === '/ai/models') return void json({ data: [] });
     if (url === '/ai/chat/completions') {
       seen.calls++;

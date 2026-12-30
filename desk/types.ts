@@ -41,7 +41,15 @@ export type Finding = {
   replay?: Replay;
   together?: Together;
   question?: Question;
+  /** what the student said about it, added when the page asks */ talk?: Talk;
 };
+/** What a spoken answer showed. The quote is always the student's own words. */
+export type Heard = { level: 'explained' | 'partly' | 'not yet'; quote: string; missed: string; next?: string };
+export type Turn = Heard & { ask: string; said: string; typed?: boolean };
+/** One talk is one or two questions. The newest talk is kept. */
+export type Talk = { at: string; tries: number; level: Heard['level']; turns: Turn[] };
+/** What the page gets back. `missed` is for the teacher, so a student never gets it. */
+export type Reply = { turn: Omit<Turn, 'missed'> & { missed?: string }; done: boolean; /** the next question, as sound */ sound?: string };
 /** One line of what the teacher asked for, and how it went. */
 export type Asked = { want: string; state: 'works' | 'partly' | 'broken' | 'missing' | 'unsure'; /** the problem that shows it */ finding?: string; /** the version it was seen in */ sha: string };
 export type Submission = {

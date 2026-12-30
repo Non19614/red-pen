@@ -2,7 +2,7 @@
 type Connection = { provider?: string; display_name?: string; gateway_base_url?: string };
 let list: Connection[] | undefined;
 
-export async function connector(name: 'pinecone' | 'box'): Promise<string | undefined> {
+export async function connector(name: 'pinecone' | 'box' | 'deepgram'): Promise<string | undefined> {
   const fixed = process.env[`${name.toUpperCase()}_BASE`];
   if (fixed) return fixed;
   if (!list) {

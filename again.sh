@@ -1,5 +1,5 @@
 #!/bin/bash
-# Marks one project again from the start. This uses AI credit, about 10 to 25 cents.
+# Marks one project again from the start. This uses AI credit, about 10 to 27 cents.
 # ./again.sh student-8-97098f
 set -eo pipefail; ORG="${ORG:-personal}"; FLY="${FLY:-fly}"
 [[ "$1" =~ ^[a-z0-9-]+$ ]] || { echo "Give it the name of a project, such as: ./again.sh student-8-97098f"; exit 1; }
