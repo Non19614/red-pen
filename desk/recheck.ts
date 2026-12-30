@@ -1,5 +1,6 @@
 // The student sent a fix. Do the same clicks again on the new version and say, for each problem: fixed, still broken, or not sure.
 import { JUDGE, ask, spent } from './ai.js';
+import { follow } from './brief.js';
 import { filmIt } from './film.js';
 import { download } from './work.js';
 import * as lab from './lab.js';
@@ -57,6 +58,7 @@ export async function recheck(s: Submission, sha: string): Promise<void> {
     if (filmed) await keepInBox(s, t.f, filmed.clip);
     note(s, `${{ fixed: 'Fixed', broken: 'Still broken', unsure: 'Not sure, please look' }[status]}: ${t.f.title}`);
   }
+  if (s.asked) s.asked = follow(s.asked, s.findings, sha);
   s.usd += spent() - paid;
   save(s);
 }

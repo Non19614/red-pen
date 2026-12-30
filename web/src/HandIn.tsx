@@ -13,6 +13,16 @@ export function HandIn({ refresh }: { refresh: () => void }) {
     lookInBox().then(({ found }) => { say(found ? `Found ${plural(found, 'new zip')}. Red Pen is starting now.` : 'Nothing new in Box.'); if (found) scrollTo({ top: 0, behavior: 'smooth' }); refresh(); }, (e: Error) => say(e.message)).finally(() => setBusy(false));
   };
   return (
+    <>
+    <section class="tries cheat">
+      <div class="cheat-words">
+        <h2>Did they build <Underline seed={9}>what you asked for?</Underline></h2>
+        <div>
+          <p>Put your assignment in Box, in the folder “What I asked for”, and name it after the project, such as “Maze game”. A PDF, a Word file or a text file is fine.</p>
+          <p>Red Pen reads it before it marks a project with that name, tries each thing you asked for, and tells you which ones work, are broken or are missing. It also keeps a file called “Who to see first” in your Box.</p>
+        </div>
+      </div>
+    </section>
     <section class="tries cheat">
       <div class="cheat-words">
         <h2>No GitHub yet? <Underline seed={5}>Use Box.</Underline></h2>
@@ -23,5 +33,6 @@ export function HandIn({ refresh }: { refresh: () => void }) {
         </div>
       </div>
     </section>
+    </>
   );
 }

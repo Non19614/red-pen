@@ -11,6 +11,8 @@ import { latest as newestOnGitHub, readLink } from './github.js';
 import { answer, isOn, lookInBox } from './handin.js';
 import { mark } from './mark.js';
 import { recheck } from './recheck.js';
+import * as box from './box.js';
+import { inWords, report } from './teacher.js';
 import { replay } from './replay.js';
 import { cleanLab } from './reset.js';
 import { all, load, note, readClip, save, slug, stage } from './store.js';
@@ -65,6 +67,7 @@ async function handle(s: Submission): Promise<void> {
     await answer(s);
     s.state = 'done';
     note(s, 'Done');
+    if (!s.guest && isOn()) await box.leaveReport(inWords(teacherReport())).catch((e: Error) => console.log(`   Could not save the report in Box: ${e.message}`));
   } catch (e) {
     s.state = 'failed';
     s.why = (e as Error).message;
@@ -86,7 +89,11 @@ function look(): Promise<number> {
   return looking;
 }
 /** Looks for new versions, so a student's fix is re-checked without anyone asking. */
+const TEACHER = process.env.TEACHER_NAME || 'Teacher';
+let watchedAt: string | undefined;
+const teacherReport = () => report(all(), TEACHER, watchedAt);
 async function watch(): Promise<void> {
+  watchedAt = new Date().toISOString();
   await look().catch((e: Error) => console.log(`   Could not look in Box: ${e.message}`));
   for (const s of all()) {
     if (s.guest || s.state !== 'done' || !s.findings.some((f) => f.status !== 'fixed')) continue;
@@ -212,6 +219,7 @@ createServer(async (req, res) => {
     if (at === '/api/submissions') return void json(res, 200, all().map(({ log, fakes, ...s }) => ({ ...s, latest: log.at(-1)?.text })));
     if (at === '/api/drill') return void json(res, 200, lastDrill() ?? null);
     if (at === '/api/box') return void json(res, 200, { on: isOn() });
+    if (at === '/api/report') return void json(res, 200, teacherReport());
     if (at === '/api/class') return void json(res, 200, sharedMistakes(all()));
     const s = load(at.match(/^\/(?:api\/submissions|clips)\/([\w-]+)/)?.[1] ?? '');
     if (at.startsWith('/api/')) return void (s ? json(res, 200, s) : json(res, 404, { error: 'Not found' }));
@@ -235,3 +243,4 @@ for (const s of all()) {
 }
 if (['waiting', 'running'].includes(lastDrill()?.state ?? '')) queue(DRILL);
 setInterval(() => void watch(), WATCH_MINUTES * 60_000);
+void watch(); // and once now, because this computer may have been asleep

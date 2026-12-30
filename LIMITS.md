@@ -4,6 +4,10 @@
 
 **It misses things.** In our test it found the bug the student later fixed in 8 of 10 projects, not in all of them. When it finds nothing, the page says "Nothing wrong seen". That is not the same as "nothing is wrong".
 
+**It checks what you asked for only as well as it can see it.** AI splits your brief into lines, chooses the clicks for each, and judges what happened. "Works" means it saw it work, not that it always works. "I could not find it" comes from reading the code and the page. A brief is found by its file name, so a project with another name is marked without one. It reads PDF, Word (.docx) and text files. A photo or a scan has no words it can read, and it says so. It reads the first 4,000 letters. Lines without a problem of their own are not tried again on a new version, and the page says so.
+
+**"Start with" is a simple rule, not a judgement of the student.** First come projects that miss what you asked for, then those with most to fix, then those whose mistakes others make too.
+
 **The test is small.** 10 projects, one run, and one judge: Claude, the AI that also helped build Red Pen, and which had read the fixes. The pass marks were written before the run. Of 37 problems reported, 1 was wrong and 2 more can be argued about. The numbers belong to the version tested on 28 December 2026. The part that plans the checks was changed afterwards, and the test was not run again.
 
 **The memory is a small help so far.** Our first check of it failed. In the second, a problem from an earlier student led Red Pen to one its own list had missed in 1 of 2 projects. Two projects cannot show that memory makes it better in general ([PASS-MEMORY.md](PASS-MEMORY.md)).

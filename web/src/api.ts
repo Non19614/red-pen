@@ -1,4 +1,5 @@
 import type { Shared } from '../../desk/class.js';
+import type { Report } from '../../desk/teacher.js';
 import type { Drill, Submission } from '../../desk/types.js';
 
 export class NotAllowed extends Error {}
@@ -21,7 +22,7 @@ async function ask<T>(path: string, body?: object): Promise<T> {
   if (!r.ok) throw new Error(answer.error);
   return answer;
 }
-export const getClass = () => Promise.all([ask<Submission[]>('/api/submissions'), ask<Shared[]>('/api/class'), ask<Drill | null>('/api/drill'), ask<{ on: boolean }>('/api/box')]);
+export const getClass = () => Promise.all([ask<Submission[]>('/api/submissions'), ask<Shared[]>('/api/class'), ask<Drill | null>('/api/drill'), ask<{ on: boolean }>('/api/box'), ask<Report>('/api/report')]);
 export type Code = { who: 'teacher' | 'judge' | null; left: number | null };
 export const checkCode = () => ask<Code>('/api/code');
 export const lookInBox = () => ask<{ on: boolean; found: number }>('/api/box', {});

@@ -14,6 +14,8 @@ So I built an agent that does those parts, and tells me what to ask when we talk
 
 | What takes my time | What Red Pen does |
 |---|---|
+| Knowing who needs me first | Opens with one name and the reasons, and keeps the same note in my Box |
+| Checking if they built what I asked for | Reads my assignment from Box and tries each line of it |
 | Getting each project to run | Builds and opens it on a separate computer |
 | Finding errors they could have caught | Clicks and types like a real person, and films what breaks |
 | Writing the same feedback again | Writes a note I can copy, and shows which students made the same mistake |
@@ -89,6 +91,8 @@ Before building on forking we tested it on our own Sprites, with the pass marks 
 
 **Pinecone remembers ways to break things.** It keeps the clicks that broke earlier projects, with no student names. When a similar project comes in, Red Pen tries those clicks on it. On Student 5, press **Learned from Student 2** to see one: the old break, the clicks it kept, how close it was by meaning, by words and by code, and the new project breaking the same way.
 
+**My assignment lives in Box.** I put it, as a PDF, a Word file or a text file, in the folder "What I asked for", named after the project, such as "Maze game". Before Red Pen marks a project with that name, it reads the assignment, tries each thing I asked for, and says which ones work, are broken or are missing. After every project it writes "Who to see first.txt" in my Box. `./brief.sh "briefs/Maze game.pdf"` puts one there.
+
 **No GitHub? Box is enough.** A student puts a zip of their project in their own Box folder. Red Pen finds it, and puts the clips and a note for the student back in that folder. The note gives a hint, not the answer. A second zip of the same project is treated as a new version. A zip with no web page in it is sent back with a reason, before any AI is used. On the page, Student 7 came in this way: a beginner's tic tac toe with 4 problems. For the second zip I fixed 2 of them, with AI help, and left 2 broken on purpose. Red Pen gave exactly 2 ✓ and kept 2 ✗ ([PASS-HANDIN.md](PASS-HANDIN.md)).
 
 **Box keeps the proof.** Every student has a folder. When a fix is pushed, the new clip becomes a new version of the same file, so before and after stay together.
@@ -105,7 +109,7 @@ cd red-pen
 ./test.sh
 ```
 
-There are 93 tests. 82 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
+There are 106 tests. 95 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
 
 The other 11 go through the whole journey with a real browser: a problem is found, filmed and remembered, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone and Box are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
 

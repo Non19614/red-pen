@@ -10,7 +10,7 @@ echo "== Sending the new code"
 f start -o "$ORG" red-pen-desk >/dev/null 2>&1 || true; f start -o "$ORG" red-pen-lab >/dev/null 2>&1 || true
 tar czf /tmp/redpen-new.tgz --exclude node_modules lab/worker.ts lab/package.json lab/package-lock.json desk; chmod 644 /tmp/redpen-new.tgz
 for s in red-pen-desk red-pen-lab; do f file push -o "$ORG" -s $s /tmp/redpen-new.tgz /tmp/redpen-new.tgz; done
-on red-pen-desk 'cd ~/redpen && tar xzf /tmp/redpen-new.tgz desk 2>/dev/null; ls desk/server.ts'
+on red-pen-desk 'cd ~/redpen && tar xzf /tmp/redpen-new.tgz desk 2>/dev/null; ls desk/server.ts; cd desk && npm ci --no-audit --no-fund'
 
 echo "== Lab: new code and clip maker"
 on red-pen-lab 'cd ~/redpen && tar xzf /tmp/redpen-new.tgz lab 2>/dev/null; cd lab && npm install --no-audit --no-fund && cd ..; rm -rf ~/lab-work; pkill -f "[w]orker.ts"; true'

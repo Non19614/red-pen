@@ -1,0 +1,11 @@
+Maze game
+
+Build a maze game with HTML, CSS and JavaScript.
+
+- The player moves with the arrow keys.
+- The player cannot walk through walls.
+- Nobody can move before the game has started.
+- There is a countdown. When it reaches zero, the player loses and sees a message.
+- When the player reaches the end, they win and see a message.
+- There is a restart button that works at any time during the game.
+- After a game ends, a second game works the same as the first.

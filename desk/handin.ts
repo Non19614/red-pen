@@ -70,6 +70,8 @@ export function letter(s: Submission): string {
   const lines = [`Hello ${s.student},`, ''];
   if (!s.findings.length) lines.push(s.unfilmed.length ? 'I tried your project. I was not sure about something, so please ask your teacher.' : 'I tried your project and saw nothing wrong. That does not mean it is perfect, so keep testing it yourself.');
   if (fixed.length) lines.push(fixed.length === 1 ? 'Fixed since last time:' : `${fixed.length} things are fixed since last time:`, ...fixed.map((f) => `  ✓ ${f.expected}`), '');
+  const missing = (s.asked ?? []).filter((a) => a.state === 'missing');
+  if (missing.length) lines.push('Your teacher asked for this, and I could not find it:', ...missing.map((a) => `  - ${a.want}`), '');
   if (left.length) {
     lines.push(left.length === 1 ? 'One thing to look at:' : `${left.length} things to look at:`, '');
     left.forEach((f, i) => lines.push(`${i + 1}. ${f.title}${f.status === 'unsure' ? ' (this part changed, so I am not sure any more: ask your teacher)' : ''}`, `   What should happen: ${f.expected}`, `   Hint: ${f.hint}`, ''));

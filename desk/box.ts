@@ -1,6 +1,7 @@
 // Box is where students without GitHub hand in their work, and where they get it back.
 // It also holds the proof: one file per problem. Version 1 shows it broken. When the student sends a fix, version 2 shows the same clicks again.
 import { call, connector } from './connectors.js';
+import { READS } from './words.js';
 
 const folders = new Map<string, string>();
 async function folder(base: string, name: string, parent: string): Promise<string> {
@@ -26,7 +27,15 @@ async function items(id: string): Promise<Record<string, string>[]> {
   if (r.status >= 300) throw new Error(`Box answered ${r.status}`);
   return r.json.entries ?? [];
 }
-export const studentFolders = async (): Promise<{ id: string; name: string }[]> => (await items(await folder(await need(), 'Red Pen', '0'))).filter((e) => e.type === 'folder').map(({ id, name }) => ({ id, name }));
+const root = async () => folder(await need(), 'Red Pen', '0');
+/** The teacher's own folder, for what they asked for. It is not a student. */
+export const ASKED = 'What I asked for';
+export const askedFolder = async () => folder(await need(), ASKED, await root());
+/** The assignments, newest first. Text, PDF and Word files: `words.ts` reads them. */
+export const briefs = async (): Promise<{ id: string; name: string }[]> => (await items(await askedFolder())).filter((e) => e.type === 'file' && READS.test(e.name)).sort((a, b) => (b.modified_at ?? '').localeCompare(a.modified_at ?? '')).map(({ id, name }) => ({ id, name }));
+/** Saves the teacher's own summary at the top of the Red Pen folder. */
+export const leaveReport = async (text: string): Promise<string> => leaveNote(await root(), 'Who to see first.txt', text);
+export const studentFolders = async (): Promise<{ id: string; name: string }[]> => (await items(await root())).filter((e) => e.type === 'folder' && e.name !== ASKED).map(({ id, name }) => ({ id, name }));
 export const zips = async (id: string): Promise<Item[]> => (await items(id)).filter((e) => e.type === 'file' && /\.zip$/i.test(e.name) && /^[0-9a-f]{40}$/.test(e.sha1)).map((e) => ({ id: e.id, name: e.name, sha: e.sha1, at: e.modified_at }));
 export async function fetchFile(id: string): Promise<Uint8Array> {
   const r = await fetch(`${await need()}/2.0/files/${id}/content`, { signal: AbortSignal.timeout(120_000) });

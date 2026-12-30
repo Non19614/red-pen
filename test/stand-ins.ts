@@ -16,7 +16,7 @@ const tar = (html: string) => {
 };
 const versions = { ['a'.repeat(40)]: tar(page('2')), ['b'.repeat(40)]: tar(page('1')) }; // first adds 2 by mistake, then is fixed
 export const github = { now: 'a'.repeat(40) };
-export const seen = { plans: [] as string[], recalls: [] as string[], boxVersions: 0, boxNames: [] as string[], memories: [] as Record<string, string>[], calls: 0 };
+export const seen = { plans: [] as string[], recalls: [] as string[], boxVersions: 0, boxNames: [] as string[], boxTexts: [] as string[], memories: [] as Record<string, string>[], calls: 0 };
 
 /** A student's folder in the pretend Box. */
 export const handedIn: { id: string; name: string; data: Buffer; at: string }[] = [];
@@ -33,7 +33,8 @@ function answer(prompt: string): unknown {
   if (prompt.includes('Give up to 10 checks')) {
     seen.plans.push(prompt);
     const steps = [{ do: 'click', css: '#go' }];
-    return { about: 'An adder', checks: [{ suspect: 'adds 2', expected: '1 is shown after one press', steps, memory: 0 }, { suspect: 'none', expected: 'the page opens', steps: [] }, { suspect: 'repeat', expected: '1 is shown after the first press', steps }] };
+    const wanted = prompt.includes('WHAT THE TEACHER ASKED FOR') ? [{ want: 'a button that adds 1', checks: [0] }, { want: 'the page opens', checks: [1] }, { want: 'a restart button', missing: true }, { want: 'made up', checks: [99] }] : undefined;
+    return { about: 'An adder', wanted, checks: [{ suspect: 'adds 2', expected: '1 is shown after one press', steps, memory: 0 }, { suspect: 'none', expected: 'the page opens', steps: [] }, { suspect: 'repeat', expected: '1 is shown after the first press', steps }] };
   }
   if (prompt.includes('A clip was filmed')) return { seen: true, why: '' };
   if (prompt.includes('A student changed their project')) {
@@ -62,13 +63,16 @@ export const standIns = createServer((req, res) => {
     }
     if (url.endsWith('/documents/upsert')) { seen.memories.push(...JSON.parse(raw.toString()).documents); return void json({ upserted_count: 1 }); }
     if (url.endsWith('/documents/search')) return void json({ matches: seen.memories });
-    if (url.startsWith('/box/2.0/folders/folder-Red%20Pen/items') || url.startsWith('/box/2.0/folders/folder-Red Pen/items')) return void json({ entries: [{ type: 'folder', id: 'folder-Bola', name: 'Bola' }] });
+    if (url.startsWith('/box/2.0/folders/folder-Red%20Pen/items') || url.startsWith('/box/2.0/folders/folder-Red Pen/items')) return void json({ entries: [{ type: 'folder', id: 'folder-Bola', name: 'Bola' }, { type: 'folder', id: 'folder-What I asked for', name: 'What I asked for' }] });
+    if (/^\/box\/2\.0\/folders\/folder-What(%20| )I(%20| )asked(%20| )for\/items/.test(url)) return void json({ entries: [{ type: 'file', id: 'brief1', name: 'Sum.txt' }] });
+    if (url === '/box/2.0/files/brief1/content') return void res.end('A sum page.\n- a button that adds 1\n- the page opens\n- a restart button');
     if (url.startsWith('/box/2.0/folders/folder-Bola/items')) return void json({ entries: handedIn.map((z) => ({ type: 'file', id: z.id, name: z.name, sha1: createHash('sha1').update(z.data).digest('hex'), modified_at: z.at })) });
     if (/^\/box\/2\.0\/files\/zip\d+\/content$/.test(url)) return void res.end(handedIn.find((z) => url.includes(`/${z.id}/`))!.data);
     if (url === '/box/2.0/folders') return void json({ id: `folder-${JSON.parse(raw.toString()).name}` }, 201);
     if (url.startsWith('/box/upload/files/')) {
       seen.boxVersions++;
       seen.boxNames.push(url);
+      seen.boxTexts.push(raw.toString());
       return void json({ entries: [{ id: '77', file_version: { id: String(seen.boxVersions) } }] }, 201);
     }
     json({ error: 'not something Red Pen should ask for' }, 404);

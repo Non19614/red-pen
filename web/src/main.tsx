@@ -1,9 +1,11 @@
 import { render } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { Shared } from '../../desk/class.js';
+import type { Report } from '../../desk/teacher.js';
 import type { Drill, Submission } from '../../desk/types.js';
 import { NotAllowed, addWork, checkCode, getClass, type Code, markAgain, teacherCode } from './api.js';
 import { Nib, Play } from './Pen.js';
+import { Remembers } from './Agent.js';
 import { Cheat } from './Cheat.js';
 import { HandIn } from './HandIn.js';
 import { Register } from './Register.js';
@@ -14,7 +16,7 @@ import { plural, working } from './words.js';
 import './style.css';
 
 function App() {
-  const [data, setData] = useState<{ all: Submission[]; shared: Shared[]; drill?: Drill; box: boolean }>();
+  const [data, setData] = useState<{ all: Submission[]; shared: Shared[]; drill?: Drill; box: boolean; report: Report }>();
   const [lost, setLost] = useState(false);
   const [sending, setSending] = useState(false);
   const [wait, setWait] = useState<() => void>(); // what to do once the teacher code is known
@@ -24,7 +26,7 @@ function App() {
   useEffect(askCode, []);
   const route = useRoute();
 
-  const refresh = useCallback(() => getClass().then(([all, shared, drill, box]) => { setData({ all, shared, drill: drill ?? undefined, box: box.on }); setLost(false); }, () => setLost(true)), []);
+  const refresh = useCallback(() => getClass().then(([all, shared, drill, box, report]) => { setData({ all, shared, drill: drill ?? undefined, box: box.on, report }); setLost(false); }, () => setLost(true)), []);
   const busy = data?.drill?.state === 'waiting' || data?.drill?.state === 'running' || data?.all.some((s) => working(s) || s.findings.some((f) => [f.replay?.state, f.together?.state].some((x) => x === 'waiting' || x === 'running')));
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { const t = setInterval(refresh, busy ? 1500 : 15_000); return () => clearInterval(t); }, [refresh, busy]);
@@ -50,7 +52,8 @@ function App() {
         {lost && <p class="under problem-text" role="status">Red Pen cannot be reached right now. Trying again.</p>}
         {!data ? !lost && <p class="opening" role="status"><Spinner />Opening the register</p>
           : watched ? <Watch s={watched} ahead={data.all.filter((s) => s.id !== watched.id && (s.state === 'marking' || (s.state === 'waiting' && s.addedAt < watched.addedAt))).length} />
-          : <Register all={data.all} shared={data.shared} open={route} refresh={refresh} again={(id) => asTeacher(() => markAgain(id))} />}
+          : <Register all={data.all} shared={data.shared} report={data.report} open={route} refresh={refresh} again={(id) => asTeacher(() => markAgain(id))} />}
+        {data && !watched && <Remembers r={data.report} all={data.all} />}
         {data?.box && !watched && <HandIn refresh={refresh} />}
         {data && !watched && <Cheat d={data.drill} refresh={refresh} />}
       </main>

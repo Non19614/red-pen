@@ -42,9 +42,11 @@ export type Finding = {
   together?: Together;
   question?: Question;
 };
+/** One line of what the teacher asked for, and how it went. */
+export type Asked = { want: string; state: 'works' | 'partly' | 'broken' | 'missing' | 'unsure'; /** the problem that shows it */ finding?: string; /** the version it was seen in */ sha: string };
 export type Submission = {
   id: string; student: string; /** added with the judge code */ guest?: boolean; repo: string; /** the branch or version in the link, if it named one */ ref?: string; sha: string; /** handed in as a zip in this Box folder */ box?: { folder: string; project: string; sha: string; /** the note for the student */ note?: string }; addedAt: string; state: 'waiting' | 'marking' | 'done' | 'failed'; why?: string;
-  about?: string; opened?: string; tried?: number; fromMemory?: number; findings: Finding[]; unfilmed: string[]; fakes: Fake[]; tries?: Try[]; progress?: Progress; picture?: string; usd: number; log: { at: string; text: string }[];
+  about?: string; opened?: string; tried?: number; fromMemory?: number; findings: Finding[]; unfilmed: string[]; /** the name of the teacher's brief, and how each line of it went */ brief?: string; asked?: Asked[]; fakes: Fake[]; tries?: Try[]; progress?: Progress; picture?: string; usd: number; log: { at: string; text: string }[];
 };
 
 /** What the cheating project tried, and how it went. */
