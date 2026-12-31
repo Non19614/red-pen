@@ -83,7 +83,7 @@ function Student({ s, all, n, open, refresh, again }: { s: Submission; all: Subm
         {s.box ? <span class="work">{projectName(s)}</span> : <a class="work" href={`https://github.com/${s.repo}${s.tried === undefined ? '' : `/tree/${s.sha}`}`} target="_blank" rel="noreferrer">{projectName(s)}</a>}
         <div class="marks">
           {s.findings.map((f, i) => (
-            <button key={f.id} aria-expanded={f.id === open} aria-label={`Problem ${i + 1}, ${SAYS[f.status]}: ${f.title}`} title={f.title} onClick={() => go(f.id === open ? '' : `${s.id}/${f.id}`)}><Mark kind={f.status} seed={i + 1} /></button>
+            <button key={f.id} aria-expanded={f.id === open} aria-label={`Problem ${i + 1}, ${f.notAProblem ? 'you said it is not a problem' : SAYS[f.status]}: ${f.title}`} title={f.title} onClick={() => go(f.id === open ? '' : `${s.id}/${f.id}`)}><Mark kind={f.notAProblem ? 'unsure' : f.status} seed={i + 1} /></button>
           ))}
           {!working(s) && s.asked?.length ? <button class="key small" aria-expanded={open === 'asked'} onClick={() => go(open === 'asked' ? '' : `${s.id}/asked`)}>You asked: {met(s)} of {s.asked.length} work</button> : null}
           {!working(s) && changed && <button class="key small" onClick={() => go(`${s.id}/${changed.id}/together`)}>Before and after</button>}

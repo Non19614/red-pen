@@ -69,21 +69,24 @@ const PAGE = process.env.PAGE_URL ?? '';
 /** The one problem a student is asked to explain for this version: the first that is not fixed. Once they answered something, the teacher takes over. */
 export function toExplain(s: Submission): string | undefined {
   if (!PAGE || !s.box || withTalks(s).findings.some((f) => f.talk)) return undefined;
-  const now = s.box.asked?.sha === s.box.sha ? s.findings.find((f) => f.id === s.box!.asked!.finding) : undefined;
-  return (now ?? s.findings.find((f) => f.status === 'broken' && f.question))?.id;
+  s = withTalks(s);
+  const now = s.box!.asked?.sha === s.box!.sha ? s.findings.find((f) => !f.notAProblem && f.id === s.box!.asked!.finding) : undefined;
+  return (now ?? s.findings.find((f) => f.status === 'broken' && f.question && !f.notAProblem))?.id;
 }
 /** What the student reads. No answer is given away. The question itself waits behind their own link. */
-export function letter(s: Submission, link?: string): string {
-  const left = s.findings.filter((f) => f.status !== 'fixed');
+export function letter(raw: Submission, link?: string): string {
+  const s = withTalks(raw); // with the teacher's own words
+  const left = s.findings.filter((f) => f.status !== 'fixed' && !f.notAProblem);
   const fixed = s.findings.filter((f) => f.status === 'fixed');
   const lines = [`Hello ${s.student},`, ''];
   if (!s.findings.length) lines.push(s.unfilmed.length ? 'I tried your project. I was not sure about something, so please ask your teacher.' : 'I tried your project and saw nothing wrong. That does not mean it is perfect, so keep testing it yourself.');
   if (fixed.length) lines.push(fixed.length === 1 ? 'Fixed since last time:' : `${fixed.length} things are fixed since last time:`, ...fixed.map((f) => `  ✓ ${f.expected}`), '');
+  if (s.findings.length && !left.length && !fixed.length) lines.push('Your teacher looked at what I found. There is nothing you must change.');
   const missing = (s.asked ?? []).filter((a) => a.state === 'missing');
   if (missing.length) lines.push('Your teacher asked for this, and I could not find it:', ...missing.map((a) => `  - ${a.want}`), '');
   if (left.length) {
     lines.push(left.length === 1 ? 'One thing to look at:' : `${left.length} things to look at:`, '');
-    left.forEach((f, i) => lines.push(`${i + 1}. ${f.title}${f.status === 'unsure' ? ' (this part changed, so I am not sure any more: ask your teacher)' : ''}`, `   What should happen: ${f.expected}`, `   Hint: ${f.hint}`, ''));
+    left.forEach((f, i) => lines.push(`${i + 1}. ${f.title}${f.status === 'unsure' ? ' (this part changed, so I am not sure any more: ask your teacher)' : ''}`, `   What should happen: ${f.expected}`, `   Hint: ${f.hint}`, ...(f.teacherAdds ? [`   Your teacher says: ${f.teacherAdds.replace(/\s+/g, ' ')}`] : []), ''));
     if (link) lines.push('I also have one question about your own code. There is no grade. Open this, then say your answer out loud or type it:', link, '');
     lines.push('The clips next to this note show each one.', 'When you have changed something, zip your project again and put it in your folder, like the first time. I will do the same clicks again.', '', 'I am a computer program and I can be wrong. If you think I am, show your teacher.');
   }

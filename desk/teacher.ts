@@ -14,7 +14,7 @@ export type Report = {
   /** how often in the last 24 hours, and how often while nobody had the page open */ looks?: { times: number; alone: number };
 };
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-const left = (s: Submission) => s.findings.filter((f) => f.status !== 'fixed');
+const left = (s: Submission) => s.findings.filter((f) => f.status !== 'fixed' && !f.notAProblem);
 const project = (s: Submission) => s.repo.split('/')[1].replace(/[-_]+/g, ' ');
 
 export function report(all: Submission[], teacher: string, lookedAt?: string, looks?: Report['looks']): Report {
@@ -61,6 +61,8 @@ function deeds(s: Submission): Deed[] {
   for (const l of s.log) {
     if (/^(Came in|A new zip came in) through Box/.test(l.text)) came = l.text;
     if (l.text.startsWith('Asked the student to explain')) out.push({ at: l.at, id: s.id, student: s.student, text: `Asked ${s.student} to explain one part of their ${project(s)}, with a link in their Box folder.` });
+    const mine = l.text.match(/^Teacher (says|adds to the note): ([^]*)/);
+    if (mine) out.push({ at: l.at, id: s.id, student: s.student, text: mine[1] === 'says' ? `Read your word in the class register, about ${s.student}: ${mine[2]}.` : `Read your words in the class register, and added them to ${s.student}’s note.` });
     if (l.text === 'Opened a clean lab') run = [];
     run.push(l);
     if (l.text !== 'Done') continue;

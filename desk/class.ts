@@ -5,7 +5,7 @@ export type Shared = { mistake: string; students: string[]; stillBroken: number;
 
 export function sharedMistakes(all: Submission[]): Shared[] {
   const by = new Map<string, Shared>();
-  for (const s of all) for (const f of s.guest ? [] : s.findings) {
+  for (const s of all) for (const f of s.guest ? [] : s.findings.filter((x) => !x.notAProblem)) {
     if (!f.mistake) continue;
     const key = f.mistake.toLowerCase();
     const m = by.get(key) ?? { mistake: f.mistake, students: [], stillBroken: 0, examples: [] };

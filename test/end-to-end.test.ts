@@ -10,7 +10,8 @@ import path from 'node:path';
 import test, { after, before } from 'node:test';
 import type { Drill, Reply, Submission } from '../desk/types.js';
 import { readLink, latest } from '../desk/github.js';
-import { github, handIn, seen, standIns } from './stand-ins.js';
+import { readSheets, writeSheets } from '../desk/sheet.js';
+import { github, handIn, seen, sheet, standIns } from './stand-ins.js';
 
 const PORT = 8190;
 const DESK = `http://127.0.0.1:${PORT}`;
@@ -213,6 +214,43 @@ test('a zip put in Box is marked, answered with a note, and a second zip turns t
   assert.ok(told(), 'the teacher was told in Box');
   await new Promise((r) => setTimeout(r, 3500)); // it looks again by itself, and does not write the same note twice
   assert.equal(seen.boxTexts.filter((t) => t.includes('Note from Red Pen.txt')).length, notes);
+  // The register in Box has every problem. What the teacher writes in it changes the student's note, and nobody presses anything.
+  const ref = `${one.id}/${f.id}`;
+  const line = () => readSheets(sheet.data!)[0].find((r) => r[7] === ref);
+  for (let i = 0; i < 40 && line()?.[4] !== 'Yes'; i++) await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual(line()?.slice(0, 7), ['Bola', 'sum', 'One press shows 2', 'Still broken', 'Yes', '', '']);
+  const write = (no: string, add: string) => { const all = readSheets(sheet.data!); all[0] = all[0].map((r) => (r[7] === ref ? [...r.slice(0, 5), no, add, ref] : r)); sheet.data = writeSheets([{ name: 'Mine', widths: [9], rows: all[0] }]); };
+  const newest = () => seen.boxTexts.filter((t) => t.includes('Note from Red Pen.txt')).at(-1)!;
+  write('', 'Read the click function first.');
+  for (let i = 0; i < 40 && !newest().includes('Your teacher says'); i++) await new Promise((r) => setTimeout(r, 250));
+  assert.match(newest(), /Your teacher says: Read the click function first\./);
+  write('Yes', '');
+  for (let i = 0; i < 40 && newest().includes('One press shows 2'); i++) await new Promise((r) => setTimeout(r, 250));
+  assert.ok(!newest().includes('One press shows 2') && newest().includes('Two presses show 4')); // only that one is taken out
+  assert.equal((await get<Submission>(`/api/submissions/${one.id}`)).findings[0].notAProblem, true);
+  for (let i = 0; i < 40 && line()?.[3] !== 'You said it is not a problem'; i++) await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual(line()?.slice(3, 7), ['You said it is not a problem', 'Yes', 'Yes', '']);
+  // The page can do the same, but only for the teacher. A change to another line in the file does not undo it.
+  const say = (code: string, no: boolean, add: string) => fetch(`${DESK}/api/submissions/${one.id}/says/${f.id}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-teacher-code': code }, body: JSON.stringify({ no, add }) });
+  assert.equal((await say('judge-code', false, 'x')).status, 403);
+  assert.equal(((await (await say('test-code', true, 'From the page.')).json()) as Submission).findings[0].teacherAdds, 'From the page.');
+  for (let i = 0; i < 40 && line()?.[6] !== 'From the page.'; i++) await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual(line()?.slice(5, 7), ['yes', 'From the page.']);
+  sheet.data = writeSheets([{ name: 'Mine', widths: [9], rows: readSheets(sheet.data!)[0].map((r) => (r[7]?.includes('/') && r[7] !== ref ? [...r.slice(0, 6), 'hello', r[7]] : r)) }]); // another line is changed in the file
+  await new Promise((r) => setTimeout(r, 4000));
+  assert.equal(line()?.[6], 'From the page.');
+  // Nothing new: the file is left alone. A file it cannot read is never written over.
+  const times = sheet.saved;
+  await new Promise((r) => setTimeout(r, 3500));
+  assert.equal(sheet.saved, times);
+  const good = sheet.data;
+  sheet.data = Buffer.from('not a spreadsheet');
+  await new Promise((r) => setTimeout(r, 3500));
+  assert.equal(sheet.data.toString(), 'not a spreadsheet');
+  sheet.data = good;
+  write('', '');
+  for (let i = 0; i < 40 && !newest().includes('One press shows 2'); i++) await new Promise((r) => setTimeout(r, 250));
+  assert.ok(newest().includes('One press shows 2'));
   handIn('sum (1).zip', '1'); // nobody presses anything this time
   const two = await until(added.id, (s) => s.findings[0].looks.length > 1);
   assert.equal(two.findings[0].status, 'fixed');

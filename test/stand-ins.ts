@@ -18,6 +18,8 @@ const versions = { ['a'.repeat(40)]: tar(page('2')), ['b'.repeat(40)]: tar(page(
 export const github = { now: 'a'.repeat(40) };
 export const seen = { talks: [] as string[], spoken: 0, plans: [] as string[], recalls: [] as string[], boxVersions: 0, boxNames: [] as string[], boxTexts: [] as string[], memories: [] as Record<string, string>[], calls: 0 };
 
+/** The class register in the pretend Box. */
+export const sheet = { data: undefined as Buffer | undefined, saved: 0 };
 /** A student's folder in the pretend Box. */
 export const handedIn: { id: string; name: string; data: Buffer; at: string }[] = [];
 export const handIn = (name: string, step: string) => handedIn.push({ id: `zip${handedIn.length}`, name, at: new Date(Date.now() + handedIn.length * 1000).toISOString(), data: pack({ 'sum/index.html': page(step), 'sum/node_modules/x.js': 'no', '__MACOSX/sum/index.html': 'no' }) });
@@ -69,13 +71,19 @@ export const standIns = createServer((req, res) => {
     }
     if (url.endsWith('/documents/upsert')) { seen.memories.push(...JSON.parse(raw.toString()).documents); return void json({ upserted_count: 1 }); }
     if (url.endsWith('/documents/search')) return void json({ matches: seen.memories });
-    if (url.startsWith('/box/2.0/folders/folder-Red%20Pen/items') || url.startsWith('/box/2.0/folders/folder-Red Pen/items')) return void json({ entries: [{ type: 'folder', id: 'folder-Bola', name: 'Bola' }, { type: 'folder', id: 'folder-What I asked for', name: 'What I asked for' }] });
+    if (url.startsWith('/box/2.0/folders/folder-Red%20Pen/items') || url.startsWith('/box/2.0/folders/folder-Red Pen/items')) return void json({ entries: [{ type: 'folder', id: 'folder-Bola', name: 'Bola' }, { type: 'folder', id: 'folder-What I asked for', name: 'What I asked for' }, ...(sheet.data ? [{ type: 'file', id: 'sheet', name: 'Class register.xlsx', sha1: createHash('sha1').update(sheet.data).digest('hex') }] : [])] });
+    if (url === '/box/2.0/files/sheet/content') return void res.end(sheet.data);
     if (/^\/box\/2\.0\/folders\/folder-What(%20| )I(%20| )asked(%20| )for\/items/.test(url)) return void json({ entries: [{ type: 'file', id: 'brief1', name: 'Sum.txt' }] });
     if (url === '/box/2.0/files/brief1/content') return void res.end('A sum page.\n- a button that adds 1\n- the page opens\n- a restart button');
     if (url.startsWith('/box/2.0/folders/folder-Bola/items')) return void json({ entries: handedIn.map((z) => ({ type: 'file', id: z.id, name: z.name, sha1: createHash('sha1').update(z.data).digest('hex'), modified_at: z.at })) });
     if (/^\/box\/2\.0\/files\/zip\d+\/content$/.test(url)) return void res.end(handedIn.find((z) => url.includes(`/${z.id}/`))!.data);
     if (url === '/box/2.0/folders') return void json({ id: `folder-${JSON.parse(raw.toString()).name}` }, 201);
     if (url.startsWith('/box/upload/files/')) {
+      if (raw.includes('name="file"; filename="Class register.xlsx"')) {
+        const from = raw.indexOf('PK\x03\x04', 0, 'latin1');
+        sheet.data = raw.subarray(from, raw.lastIndexOf('\r\n--')); sheet.saved++;
+        return void json({ entries: [{ id: 'sheet' }] }, 201);
+      }
       seen.boxVersions++;
       seen.boxNames.push(url);
       seen.boxTexts.push(raw.toString());

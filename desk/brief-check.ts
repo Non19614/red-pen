@@ -1,6 +1,7 @@
-// Puts a brief in the teacher's Box and shows what Red Pen reads there. No AI, no cost.
+// Puts a brief in the teacher's Box and shows what Red Pen reads there. No AI, no cost, except for a photo.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { spent } from './ai.js';
 import * as box from './box.js';
 import { briefFor, pick } from './brief.js';
 import { call, connector } from './connectors.js';
@@ -22,6 +23,7 @@ const put = async (name: string, data: Uint8Array | string): Promise<string> => 
 };
 const file = process.argv[2];
 if (file) { await put(path.basename(file), readFileSync(file)); console.log(`OK    "${path.basename(file)}" is in Box, in "Red Pen / ${box.ASKED}"`); }
+const paid = spent();
 const briefs = await box.briefs();
 for (const b of briefs) {
   const text = await box.fetchFile(b.id).then((d) => wordsIn(d, b.name)).catch((e: Error) => `FAIL ${e.message}`);
@@ -34,3 +36,4 @@ if (file) {
   const read = await briefFor(project).catch((e: Error) => { console.log(`FAIL  ${e.message}`); return undefined; });
   console.log(read ? `OK    a project called ${project} would be checked against "${chosen}", ${read.text.split('\n').filter((l) => l.startsWith('- ')).length} lines that start with a dash` : 'FAIL  the brief was not used for its own name');
 }
+if (spent() > paid) console.log(`OK    reading the photo cost $${(spent() - paid).toFixed(4)}`);

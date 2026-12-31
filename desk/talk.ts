@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { understand } from './spoken.js';
+import { withSays } from './says.js';
 import { DATA } from './store.js';
 import type { Finding, Reply, Submission, Talk, Turn } from './types.js';
 import { hear, names, sayLater } from './voice.js';
@@ -14,7 +15,8 @@ const EACH = Number(process.env.VISITOR_EACH ?? 6);
 // Kept beside the notebook, not in it: Red Pen may be writing there while a student talks.
 const file = (id: string) => path.join(DATA, id, 'talks.json');
 const talks = (id: string): Record<string, Talk> => (existsSync(file(id)) ? JSON.parse(readFileSync(file(id), 'utf8')) : {});
-export const withTalks = (s: Submission): Submission => { const t = talks(s.id); return { ...s, findings: s.findings.map((f) => (t[f.id] ? { ...f, talk: t[f.id] } : f)) }; };
+/** The project with what the student said and what the teacher wrote about it. */
+export const withTalks = (s: Submission): Submission => { const t = talks(s.id); return withSays({ ...s, findings: s.findings.map((f) => (t[f.id] ? { ...f, talk: t[f.id] } : f)) }); };
 
 const book = () => path.join(DATA, 'visitor-answers.json');
 const used = (): Record<string, number> => (existsSync(book()) ? JSON.parse(readFileSync(book(), 'utf8')) : {});

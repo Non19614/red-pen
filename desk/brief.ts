@@ -5,7 +5,7 @@ import { wordsIn } from './words.js';
 import type { Asked, Finding } from './types.js';
 
 export type Brief = { name: string; text: string };
-const words = (t: string) => t.toLowerCase().replace(/\.[a-z0-9]{1,5}$/, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w && !/^(the|a|an|my|game|app|project|assignment|brief)$/.test(w));
+const words = (t: string) => t.toLowerCase().replace(/\.[a-z0-9]{1,5}$/, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w && !/^(the|a|an|my|game|app|project|assignment|brief|photo|picture|scan)$/.test(w));
 
 /** "Maze game" is for "Maze-Escape-Project-One", and "Tic tac toe" for "tic-tac-toe". The brief that names the project most exactly wins. If two do, the first wins, which is the newest. */
 export function pick<T extends { name: string }>(briefs: T[], project: string): T | undefined {

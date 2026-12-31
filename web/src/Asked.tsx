@@ -23,7 +23,7 @@ export function Asked({ s }: { s: Submission }) {
       <ol>{s.asked!.map((a) => (
         <li key={a.want}>
           <Mark kind={SIGN[a.state]} />
-          <p>{a.want}{a.state === 'partly' && <small>{SAYS.partly}</small>}{older(a) && <small>Seen in the version before</small>}</p>
+          <p>{a.want}{a.state === 'partly' && <small>{SAYS.partly}</small>}{a.said && <small>You said this is not a problem</small>}{older(a) && <small>Seen in the version before</small>}</p>
           {a.finding ? <button class="key glass small" onClick={() => go(`${s.id}/${a.finding}`)}>Watch it</button> : <span>{SAYS[a.state]}</span>}
         </li>
       ))}</ol>

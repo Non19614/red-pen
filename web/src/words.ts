@@ -5,7 +5,7 @@ export const projectName = (s: Submission) => s.repo.split('/')[1].replace(/[-_]
 /** A question as people read it, without the marks around code names. */
 export const readable = (t: string) => t.replace(/`/g, '');
 export const working = (s: Submission) => s.state === 'waiting' || s.state === 'marking';
-export const toFix = (s: Submission) => s.findings.filter((f) => f.status !== 'fixed').length;
+export const toFix = (s: Submission) => s.findings.filter((f) => f.status !== 'fixed' && !f.notAProblem).length;
 
 export function stateOf(s: Submission): { text: string; tone: '' | 'broken' | 'fixed' } {
   if (s.state === 'waiting') return { text: 'Waiting', tone: '' };
@@ -14,9 +14,9 @@ export function stateOf(s: Submission): { text: string; tone: '' | 'broken' | 'f
   const left = toFix(s);
   if (left) return { text: `${left} to fix`, tone: 'broken' };
   if (!s.findings.length && s.unfilmed.length) return { text: 'Please look', tone: '' };
-  return { text: s.findings.length ? 'All fixed' : 'Nothing broke', tone: 'fixed' };
+  return { text: s.findings.some((f) => f.status === 'fixed') ? 'All fixed' : s.findings.length ? 'Nothing to fix' : 'Nothing broke', tone: 'fixed' };
 }
-export const noteForStudent = (f: Submission['findings'][number]) => `${f.title}\n\nWhat should happen: ${f.expected}\n\nHint: ${f.hint}`;
+export const noteForStudent = (f: Submission['findings'][number]) => `${f.title}\n\nWhat should happen: ${f.expected}\n\nHint: ${f.hint}${f.teacherAdds ? `\n\nYour teacher says: ${f.teacherAdds}` : ''}`;
 /** Finds an old break in the notebook. Pinecone itself keeps no names. */
 export function breakIn(all: Submission[], id: string): { s: Submission; f: Finding } | undefined {
   for (const s of all) { const f = s.findings.find((x) => x.id === id); if (f) return { s, f }; }

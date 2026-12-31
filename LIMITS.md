@@ -4,7 +4,7 @@
 
 **It misses things.** In our test it found the bug the student later fixed in 8 of 10 projects, not in all of them. When it finds nothing, the page says "Nothing wrong seen". That is not the same as "nothing is wrong".
 
-**It checks what you asked for only as well as it can see it.** AI splits your brief into lines, chooses the clicks for each, and judges what happened. "Works" means it saw it work, not that it always works. "I could not find it" comes from reading the code and the page. A brief is found by its file name, so a project with another name is marked without one. It reads PDF, Word (.docx) and text files. A photo or a scan has no words it can read, and it says so. Box AI could read one, but the Fly.io connector doesn't let that through ([PASS-BOX.md](PASS-BOX.md)). It reads the first 4,000 letters. Lines without a problem of their own are not tried again on a new version, and the page says so.
+**It checks what you asked for only as well as it can see it.** AI splits your brief into lines, chooses the clicks for each, and judges what happened. "Works" means it saw it work, not that it always works. "I could not find it" comes from reading the code and the page. A brief is found by its file name, so a project with another name is marked without one. It reads PDF, Word (.docx), text files and photos (JPG, PNG). A photo is read by Red Pen's own AI, once, for about a cent, and it can read a word wrongly. Box AI could do it, but the Fly.io connector doesn't let that through ([PASS-BOX.md](PASS-BOX.md)). A PDF that is only a scan has no words it can read, and it says so. It reads the first 4,000 letters. Lines without a problem of their own are not tried again on a new version, and the page says so.
 
 **"Start with" is a simple rule, not a judgement of the student.** First come projects that miss what you asked for, then those with most to fix, then those whose mistakes others make too.
 
@@ -25,6 +25,8 @@
 **One project at a time.** Marking took between 24 seconds and 7 minutes for each project so far.
 
 **A student gets their question by themselves only through Box.** One question for each version they hand in, until they answer one. For students on GitHub, the teacher copies the link. Anybody who has the link can answer as that student.
+
+**The class register is read every 5 minutes, not at once.** If I change it at the same moment as Red Pen, one of the two versions wins, so I close it when I'm done. If the file can't be read any more, Red Pen leaves it alone and stops updating it. Anybody I share that file with can write in it.
 
 **A spoken answer is a hint, not proof.** AI decides if the idea is right, and it can be wrong both ways. A student could read out somebody else's words. It never says who wrote the code, and it gives no grade. The test used computer voices and 11 answers, and I spoke 3 more myself. A strong accent, a noisy room or a quiet microphone may give wrong words, so the page shows what it heard. It asks in English only. Red Pen doesn't save the recording. Deepgram receives it, and is asked not to train on it.
 

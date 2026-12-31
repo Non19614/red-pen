@@ -35,6 +35,9 @@ const { stopAt } = await import('../desk/budget.js');
 const { briefFor, follow, pick, settle } = await import('../desk/brief.js');
 const { wordsIn } = await import('../desk/words.js');
 const looks = await import('../desk/looks.js');
+const register = await import('../desk/register.js');
+const { keepSays } = await import('../desk/says.js');
+const { writeSheets, readSheets } = await import('../desk/sheet.js');
 const { aloud, names } = await import('../desk/voice.js');
 const { understand } = await import('../desk/spoken.js');
 const { inWords, report } = await import('../desk/teacher.js');
@@ -340,6 +343,16 @@ describe('the assignments in Box', () => {
     assert.equal(text.length, 8);
     for (const name of ['Maze game.pdf', 'Maze game.docx']) assert.deepEqual(lines(await wordsIn(file(name), name)), text, name);
   });
+  test('a photo is read once by the AI, made small first, and its words are kept', async () => {
+    let calls = 0; let size = 0;
+    reply = (url, init) => { if (url.endsWith('/models')) return json({ data: [] }); if (!url.includes('/chat/completions')) return undefined; calls++; size = String(init.body).length; return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify({ text: 'Maze game\n- walls' }) } }], usage: { cost: 0.008 } })}\n\n`); };
+    for (let i = 0; i < 2; i++) assert.equal(await wordsIn(file('Maze game photo.jpg'), 'Maze game photo.jpg'), 'Maze game\n- walls');
+    assert.equal(calls, 1);
+    assert.ok(size < 900_000);
+    assert.equal(pick([{ name: 'Maze game photo.jpg' }], 'Maze-Escape')?.name, 'Maze game photo.jpg');
+    await assert.rejects(wordsIn(new Uint8Array([1]), 'a.heic'), /save it as a JPG/);
+    await assert.rejects(wordsIn(new Uint8Array([1]), 'a.jpg'), /could not open/);
+  });
   test('says what is wrong with a file it cannot read', async () => {
     await assert.rejects(wordsIn(new TextEncoder().encode('no'), 'a.pdf'), /could not open "a\.pdf"/);
     await assert.rejects(wordsIn(new TextEncoder().encode('no'), 'a.docx'), /not a Word file/);
@@ -348,7 +361,7 @@ describe('the assignments in Box', () => {
   test('takes the newest file for a project, through the connector, and leaves other files alone', async () => {
     reply = (url, init) => {
       if (init.method === 'POST' && url === 'http://box/2.0/folders') return json({ id: JSON.parse(String(init.body)).name === 'Red Pen' ? 'top' : 'asked' });
-      if (url.startsWith('http://box/2.0/folders/asked/items')) return json({ entries: [{ type: 'file', id: '1', name: 'Maze game.txt', modified_at: '2026-12-30T10:00:00Z' }, { type: 'file', id: '2', name: 'Maze game.pdf', modified_at: '2026-12-30T19:00:00Z' }, { type: 'file', id: '4', name: 'Maze game.png' }, { type: 'folder', id: '3', name: 'old.txt' }] });
+      if (url.startsWith('http://box/2.0/folders/asked/items')) return json({ entries: [{ type: 'file', id: '1', name: 'Maze game.txt', modified_at: '2026-12-30T10:00:00Z' }, { type: 'file', id: '2', name: 'Maze game.pdf', modified_at: '2026-12-30T19:00:00Z' }, { type: 'file', id: '4', name: 'Maze game.zip' }, { type: 'folder', id: '3', name: 'old.txt' }] });
       if (url === 'http://box/2.0/files/2/content') return new Response(file('Maze game.pdf'));
       return undefined;
     };
@@ -403,5 +416,32 @@ describe('AI credit that is almost used up', () => {
   test('promises a judge only what can be paid for', () => {
     assert.deepEqual([0.88, 0.7, 0.34, 0, -1].map(access.enoughFor), [2, 2, 0, 0, 0]);
     assert.equal(access.judgeLeft('somebody new', 0.2), 0);
+  });
+});
+
+describe('the class register', () => {
+  const head = ['Student', 'Problem', 'Not a problem? Write yes', 'Add to the student\u2019s note', 'Red Pen\u2019s number, leave this'];
+  const file = (rows: string[][]) => writeSheets([{ name: 'Other', widths: [9], rows: [['x']] }, { name: 'Mine', widths: [9], rows }]);
+  test('finds the teacher\u2019s words by the names of the columns, in any order and any sheet', () => {
+    const back = register.readBack(file([['my own title'], [head[4], head[3], 'mine', head[2]], ['a-1/f1', 'Try again & <smile>', '', 'Yes'], ['not a number', 'x', '', 'yes']]));
+    assert.deepEqual(back, { 'a-1/f1': { no: 'Yes', add: 'Try again & <smile>' } });
+    assert.equal(register.readBack(file([['something else']])), undefined);
+    assert.throws(() => register.readBack(new TextEncoder().encode('no')), /not a spreadsheet/);
+  });
+  test('words from a project are never a formula', () => {
+    const f = file([['=1+1', '+cmd']]);
+    assert.ok(!f.includes('<f>'));
+    assert.deepEqual(readSheets(f)[1][0], ['=1+1', '+cmd']);
+  });
+  test('a student whose every problem was thrown out is told so', () => {
+    const s = work({ findings: [finding({})] });
+    keepSays({ [`${s.id}/${s.findings[0].id}`]: { no: 'yes', add: '' } });
+    assert.match(handin.letter(s), /There is nothing you must change/);
+    keepSays({});
+  });
+  test('leaves visitors out, and keeps the class in it', () => {
+    const list = [work({ student: 'Ada', tried: 3, findings: [finding({})] }), work({ id: 'g', guest: true, tried: 3 }), work({ id: 'c', student: 'Chi', tried: 4, findings: [] })];
+    const { problems } = register.rows(list, {});
+    assert.deepEqual(problems.slice(1).map((r) => [r[0], r[3]]), [['Ada', 'Still broken'], ['Chi', '']]);
   });
 });

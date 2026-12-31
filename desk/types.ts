@@ -42,6 +42,7 @@ export type Finding = {
   together?: Together;
   question?: Question;
   /** what the student said about it, added when the page asks */ talk?: Talk;
+  /** what the teacher wrote about it in the class register, added when the page asks */ notAProblem?: boolean; teacherAdds?: string;
 };
 /** What a spoken answer showed. The quote is always the student's own words. */
 export type Heard = { level: 'explained' | 'partly' | 'not yet'; quote: string; missed: string; next?: string };
@@ -51,7 +52,7 @@ export type Talk = { at: string; tries: number; level: Heard['level']; turns: Tu
 /** What the page gets back. `missed` is for the teacher, so a student never gets it. */
 export type Reply = { turn: Omit<Turn, 'missed'> & { missed?: string }; done: boolean; /** the next question, as sound */ sound?: string };
 /** One line of what the teacher asked for, and how it went. */
-export type Asked = { want: string; state: 'works' | 'partly' | 'broken' | 'missing' | 'unsure'; /** the problem that shows it */ finding?: string; /** the version it was seen in */ sha: string };
+export type Asked = { want: string; state: 'works' | 'partly' | 'broken' | 'missing' | 'unsure'; /** the problem that shows it */ finding?: string; /** the version it was seen in */ sha: string; /** the teacher said its problem is not a problem */ said?: boolean };
 export type Submission = {
   id: string; student: string; /** added with the judge code */ guest?: boolean; repo: string; /** the branch or version in the link, if it named one */ ref?: string; sha: string; /** handed in as a zip in this Box folder */ box?: { folder: string; project: string; sha: string; /** the note for the student */ note?: string; /** the problem it asked the student to explain, and for which version */ asked?: { finding: string; sha: string } }; addedAt: string; state: 'waiting' | 'marking' | 'done' | 'failed'; why?: string;
   about?: string; opened?: string; tried?: number; fromMemory?: number; findings: Finding[]; unfilmed: string[]; /** the name of the teacher's brief, and how each line of it went */ brief?: string; asked?: Asked[]; fakes: Fake[]; tries?: Try[]; progress?: Progress; picture?: string; usd: number; log: { at: string; text: string }[];

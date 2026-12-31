@@ -1,7 +1,7 @@
 // One problem, opened on the green board: what broke on the left, the clip taped up on the right.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Finding, Submission } from '../../desk/types.js';
-import { NotAllowed, replay, studentLink } from './api.js';
+import { NotAllowed, replay, studentLink, teacherSays } from './api.js';
 import { Said } from './Talk.js';
 import { Learned } from './Learned.js';
 import { Together } from './Together.js';
@@ -52,11 +52,13 @@ export function Problem({ s, f, all, refresh }: { s: Submission; f: Finding; all
         <h2 class={f.title.length > 72 ? 'long' : ''}>{f.title}</h2>
         {f.status === 'fixed' && <p class="verdict">Fixed. {last?.note}</p>}
         {f.status === 'unsure' && <p class="verdict">Not sure any more. The new version changed this part, so please look yourself.</p>}
+        {f.notAProblem && <p class="verdict">You said this is not a problem, so it is not counted.</p>}
         <p>{f.note}</p>
         <dl>
           <div><dt>Should happen</dt><dd>{f.expected}</dd></div>
-          <div><dt>Where</dt><dd>{f.cause}</dd></div>
+          <div><dt>Where</dt><dd>{readable(f.cause)}</dd></div>
           <div><dt>Hint</dt><dd>{f.hint}</dd></div>
+          {f.teacherAdds && <div><dt>You add</dt><dd>{f.teacherAdds}</dd></div>}
         </dl>
         {f.question && (
           <div class="ask">
@@ -75,6 +77,7 @@ export function Problem({ s, f, all, refresh }: { s: Submission; f: Finding; all
           <button class="key red" disabled={busy || s.state !== 'done'} onClick={again}><span class="cap">{busy ? <Spinner /> : <Play />}</span>{busy ? (f.replay?.state === 'waiting' ? 'Waiting for the lab' : 'Clicking in a clean lab') : 'Do these clicks again now'}</button>
           <button class="key glass" onClick={copy}>Copy note for student</button>
         </div>
+        {!s.guest && <YourWord s={s} f={f} refresh={refresh} />}
         <p role="status" class="small">{said || (f.replay?.state === 'failed' ? f.replay.why : busy ? 'This takes about a minute. The new clip will play by itself.' : fresh ? 'Done. The new clip is called "Just now", and it is playing.' : '')}</p>
         {s.findings.length > 1 && <Ruler s={s} n={n} />}
       </div>
@@ -94,6 +97,30 @@ export function Problem({ s, f, all, refresh }: { s: Submission; f: Finding; all
       {f.origin && <Learned s={s} f={f} origin={f.origin} all={all} />}
       {f.looks.length > 1 && f.looks[0].sha !== f.looks.at(-1)!.sha && <Together s={s} f={f} refresh={refresh} />}
     </section>
+  );
+}
+
+/** The teacher corrects Red Pen. What is written here is also in the class register in Box, and the other way round. */
+function YourWord({ s, f, refresh }: { s: Submission; f: Finding; refresh: () => void }) {
+  const [add, setAdd] = useState(f.teacherAdds ?? '');
+  const [state, setState] = useState('');
+  useEffect(() => setAdd(f.teacherAdds ?? ''), [f.id, f.teacherAdds]);
+  const send = (no: boolean, words: string) => {
+    const run = () => teacherSays(s.id, f.id, no, words).then(() => { setState(s.box ? `Saved. ${s.student}’s note in Box changes too.` : 'Saved in your class register.'); refresh(); });
+    setState('');
+    run().catch((e: Error) => { if (e instanceof NotAllowed) dispatchEvent(new CustomEvent('need-code', { detail: run })); else setState(e.message); });
+  };
+  return (
+    <details class="your-word">
+      <summary>Is Red Pen wrong, or do you want to add something?</summary>
+      <form onSubmit={(e) => { e.preventDefault(); send(!!f.notAProblem, add.trim()); }}>
+        <button type="button" class="key glass" onClick={() => send(!f.notAProblem, f.teacherAdds ?? '')}>{f.notAProblem ? 'It is a problem after all' : 'This is not a problem'}</button>
+        <label for={`add-${f.id}`}>Your words for {s.student}</label>
+        <textarea id={`add-${f.id}`} rows={2} maxLength={600} value={add} onInput={(e) => setAdd(e.currentTarget.value)} />
+        <button class="key glass" disabled={add.trim() === (f.teacherAdds ?? '')}>Save my words</button>
+      </form>
+      <p role="status">{state || 'Only the teacher can do this. It is kept in the class register in Box, and you can write there too.'}</p>
+    </details>
   );
 }
 

@@ -7,6 +7,7 @@ import { filmIt } from './film.js';
 import { download } from './work.js';
 import * as lab from './lab.js';
 import * as memory from './memory.js';
+import { thrownOut } from './says.js';
 import { QUESTION, RULES, STEPS, numbered, picture, project, seen } from './prompts.js';
 import { note, save, saveClip, showNow, stage } from './store.js';
 import type { Fake, Finding, Question, Show, Step, Submission, Try, Use } from './types.js';
@@ -42,7 +43,8 @@ export async function mark(s: Submission, knownMistakes: string[]): Promise<void
   s.about = about;
   const source = opened.files.map((f) => f.text).join('\n');
   const like = memory.question(s.repo, first.text);
-  const past = await memory.recall(like, memory.codeWords(source), s.repo).catch((e: Error) => { note(s, `Could not reach its memory: ${e.message}`); return []; });
+  const out = thrownOut(); // what the teacher called no problem is not tried on others
+  const past = await memory.recall(like, memory.codeWords(source), s.repo).then((l) => l.filter((p) => !out.has(p.id))).catch((e: Error) => { note(s, `Could not reach its memory: ${e.message}`); return []; });
   const added = await fromMemory(code, first, checks, past);
   note(s, `Planned ${checks.length} things to try${past.length ? `. Remembered ${past.length} old problems, ${added.length} fit here` : ''}`);
   checks.push(...added);

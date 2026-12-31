@@ -11,6 +11,7 @@ import { latest as newestOnGitHub, readLink } from './github.js';
 import { answer, isOn, lookInBox, toExplain } from './handin.js';
 import { lastDay, looked, pageUsed } from './looks.js';
 import { mark } from './mark.js';
+import * as register from './register.js';
 import { recheck } from './recheck.js';
 import * as box from './box.js';
 import { inWords, report } from './teacher.js';
@@ -70,7 +71,7 @@ async function handle(s: Submission): Promise<void> {
     await answer(s);
     s.state = 'done';
     note(s, 'Done');
-    if (!s.guest && isOn()) await tellTeacher();
+    if (!s.guest && isOn()) await tellTeacher(true);
   } catch (e) {
     s.state = 'failed';
     s.why = (e as Error).message;
@@ -95,11 +96,22 @@ function look(): Promise<number> {
 const TEACHER = process.env.TEACHER_NAME || 'Teacher';
 let watchedAt: string | undefined;
 const teacherReport = () => report(all().map(withTalks), TEACHER, watchedAt, lastDay());
-const tellTeacher = () => box.leaveReport(inWords(teacherReport())).then(() => undefined, (e: Error) => console.log(`   Could not save the report in Box: ${e.message}`));
+/** Reads the teacher's words in the register, and changes the note of each student they are about. */
+async function readRegister(): Promise<boolean> {
+  const changed = await register.sync().catch((e: Error) => { console.log(`   Could not use the class register: ${e.message}`); return [] as string[]; });
+  for (const id of changed) { const s = load(id); if (s?.box && s.state === 'done') await answer(s); }
+  return changed.length > 0;
+}
+/** "Who to see first", and the register, in the teacher's Box. */
+async function tellTeacher(withRegister = false): Promise<void> {
+  if (withRegister) await readRegister();
+  await box.leaveReport(inWords(teacherReport())).then(() => undefined, (e: Error) => console.log(`   Could not save the report in Box: ${e.message}`));
+}
 async function watch(): Promise<void> {
   watchedAt = new Date().toISOString();
   looked();
   await look().catch((e: Error) => console.log(`   Could not look in Box: ${e.message}`));
+  if (isOn() && await readRegister()) await tellTeacher();
   // Nobody has asked this student to explain anything yet: put the question in their note.
   if (isOn()) for (const s of all()) { const ask = s.state === 'done' && !s.box?.asked && toExplain(s); if (ask) await answer(s); }
   for (const s of all()) {
@@ -223,8 +235,20 @@ createServer(async (req, res) => {
       // Another website cannot send either kind on somebody's behalf.
       const given = /^audio\/(webm|mp4|ogg|mpeg|wav|aac)$/.test(type) ? { sound: await readSound(req), type } : { text: String((await read(req)).text ?? '') };
       const reply = await answerTo(s, f, key ? { student: true } : { visitor: visitor(req.headers['x-visitor']) }, given);
-      if (key && reply.done && isOn() && !s.guest) void tellTeacher();
+      if (key && reply.done && isOn() && !s.guest) void tellTeacher(true);
       return void json(res, 200, reply);
+    }
+    const mine = at.match(/^\/api\/submissions\/([\w-]+)\/says\/([\w-]+)$/);
+    if (req.method === 'POST' && mine) {
+      const w = await read(req);
+      if (whoIs(String(req.headers['x-teacher-code'] ?? '')) !== 'teacher') return void json(res, 403, { error: 'Only the teacher can change this.' });
+      const s = load(mine[1]);
+      const f = s?.findings.find((x) => x.id === mine[2]);
+      if (!s || !f || s.guest) return void json(res, 404, { error: 'Not found' });
+      if (s.state !== 'done') throw new Error('Red Pen is still working on this project. Try again when it is done.');
+      // The student's note, the register and "Who to see first" follow by themselves.
+      if (register.take(s, f, { no: w.no === true ? 'yes' : '', add: String(w.add ?? '').trim().slice(0, 600) })) { if (s.box) await answer(s); if (isOn()) void tellTeacher(true); }
+      return void json(res, 200, withTalks(load(s.id)!));
     }
     if (req.method === 'POST') {
       const body = await read(req);
@@ -252,7 +276,7 @@ createServer(async (req, res) => {
     if (at === '/api/drill') return void json(res, 200, lastDrill() ?? null);
     if (at === '/api/box') return void json(res, 200, { on: isOn(), talk: await canTalk() });
     if (at === '/api/report') return void json(res, 200, teacherReport());
-    if (at === '/api/class') return void json(res, 200, sharedMistakes(all()));
+    if (at === '/api/class') return void json(res, 200, sharedMistakes(all().map(withTalks)));
     const s = load(at.match(/^\/(?:api\/submissions|clips|say)\/([\w-]+)/)?.[1] ?? '');
     if (s && at === `/api/submissions/${s.id}/link`) return void (whoIs(String(req.headers['x-teacher-code'] ?? '')) === 'teacher' ? json(res, 200, { key: studentKey(s.id) }) : json(res, 403, { error: 'Only the teacher can copy this link.' }));
     if (at.startsWith('/said/')) { const sound = said(at.slice(6)); return void (sound ? send(req, res, at, sound) : json(res, 404, { error: 'Not found' })); }

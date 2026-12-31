@@ -30,7 +30,8 @@ Every 5 minutes it looks for new work, day and night. When something new comes i
 2. opens the project on a separate computer and uses it like a real person
 3. films what breaks, and only keeps what it can make happen twice
 4. leaves the student a note with hints, and one question about their own code
-5. listens to their answer, and updates "Who to see first" in my Box
+5. updates the class register in my Box. If I say there, or on the page, that something isn't a problem, or add words for the student, it changes the note
+6. listens to their answer, and updates "Who to see first" in my Box
 
 When the student sends a fix, it repeats the same clicks and turns ✗ into ✓.
 
@@ -39,9 +40,13 @@ When the student sends a fix, it repeats the same clicks and turns ✗ into ✓.
 | Part | What it does here | Without it |
 |---|---|---|
 | **Sprites** | Two computers. The desk holds the connectors. The lab runs student code, has no keys, and is wiped each time | A stranger's code would run next to my accounts |
-| **Box** | Holds my assignments, takes in zips, and gives back clips, notes and "Who to see first" | It wouldn't know what I asked for, and students without GitHub couldn't hand in |
+| **Box** | Holds my assignments, takes in zips, gives back clips and notes, and keeps a class register I can write in | It wouldn't know what I asked for, students without GitHub couldn't hand in, and I couldn't correct it |
 | **Pinecone** | Remembers the clicks that broke earlier projects, and tries them on similar new ones | Every student would start from zero |
 | **Deepgram** | Reads the question out, and turns the spoken answer into words | A student who explains better by talking would have to write |
+
+### Why Box, but not Box AI
+
+Red Pen uses Box every day it runs. I wanted Box AI too, to read a photo of a printed assignment. I tried it, and got `403 endpoint is not supported by the Box connector`. The Fly.io connector lets through folders, uploads and downloads, and nothing else we tried. A key of my own would have worked around it, but then a secret would sit on the Sprite, and Red Pen's rule is that no key is ever stored there. So Box holds the photo, and Red Pen's own AI reads it. The day the connector allows Box AI, I would use it. What we tried is in [PASS-BOX.md](PASS-BOX.md).
 
 ## Does it work?
 
@@ -51,6 +56,8 @@ When the student sends a fix, it repeats the same clicks and turns ✗ into ✓.
 | 27 problems on the page, clicked again | [All 27 happened again](REPEAT.md) |
 | 7 things I asked for in a maze game | First run 6 right, so I fixed a rule. [Second run 7 right](PASS-BRIEF.md) |
 | 11 spoken answers, 5 of them right | [All 5 right ones explained, none of the others](PASS-SPOKEN.md) |
+| My words in the class register, in the real Box | The student's note [changed by itself in 5 minutes](PASS-BOX.md) |
+| A picture of a printed assignment | [All 7 lines read](PASS-BOX.md), for 0.6 cents |
 | A night with nobody there | It looked [130 times, 125 of them alone](PASS-ALONE.md) |
 
 I wrote the pass marks before each run, and the failures are written down too. The 8 of 10 was measured with the first version of the agent. The spoken test used computer voices, and then my own. No class has used it yet.

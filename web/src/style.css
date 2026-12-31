@@ -254,6 +254,12 @@ dialog form { display: grid; gap: 18px; }
 dialog h2 { font-size: 28px; line-height: 1.1; text-wrap: balance; }
 dialog .field { display: grid; gap: 4px; }
 
+/* The teacher's own word */
+.your-word { width: 100%; }
+.your-word form { display: grid; justify-items: start; gap: 12px; padding: 6px 0 12px; }
+.your-word label { font-weight: 600; }
+.your-word p { color: var(--on-board-2); font-size: 15px; }
+
 /* A student answers a question */
 .talk .lead { max-width: 46ch; margin-top: 20px; color: var(--ink-2); font-size: 18px; }
 .talk .ask { margin-top: 28px; padding: 26px 28px 16px; box-shadow: inset 0 0 0 1px var(--hair); }

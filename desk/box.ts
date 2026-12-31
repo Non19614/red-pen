@@ -1,5 +1,6 @@
 // Box is where students without GitHub hand in their work, and where they get it back.
 // It also holds the proof: one file per problem. Version 1 shows it broken. When the student sends a fix, version 2 shows the same clicks again.
+import { createHash } from 'node:crypto';
 import { call, connector } from './connectors.js';
 import { READS } from './words.js';
 
@@ -35,6 +36,16 @@ export const askedFolder = async () => folder(await need(), ASKED, await root())
 export const briefs = async (): Promise<{ id: string; name: string }[]> => (await items(await askedFolder())).filter((e) => e.type === 'file' && READS.test(e.name)).sort((a, b) => (b.modified_at ?? '').localeCompare(a.modified_at ?? '')).map(({ id, name }) => ({ id, name }));
 /** Saves the teacher's own summary at the top of the Red Pen folder. */
 export const leaveReport = async (text: string): Promise<string> => leaveNote(await root(), 'Who to see first.txt', text);
+/** One file at the top of the Red Pen folder, found by its name. */
+export async function inRoot(name: string): Promise<{ id: string; sha: string } | undefined> {
+  const f = (await items(await root())).find((e) => e.type === 'file' && e.name === name);
+  return f && { id: f.id, sha: f.sha1 };
+}
+/** Saves it, or its next version. Gives back the fingerprint Box has for it, so a change by the teacher is noticed. */
+export async function keepInRoot(name: string, data: Uint8Array): Promise<string> {
+  await leaveNote(await root(), name, data, (await inRoot(name))?.id);
+  return createHash('sha1').update(data).digest('hex');
+}
 export const studentFolders = async (): Promise<{ id: string; name: string }[]> => (await items(await root())).filter((e) => e.type === 'folder' && e.name !== ASKED).map(({ id, name }) => ({ id, name }));
 export const zips = async (id: string): Promise<Item[]> => (await items(id)).filter((e) => e.type === 'file' && /\.zip$/i.test(e.name) && /^[0-9a-f]{40}$/.test(e.sha1)).map((e) => ({ id: e.id, name: e.name, sha: e.sha1, at: e.modified_at }));
 export async function fetchFile(id: string): Promise<Uint8Array> {
@@ -43,11 +54,11 @@ export async function fetchFile(id: string): Promise<Uint8Array> {
   if (Number(r.headers.get('content-length')) > 40_000_000) throw new Error('This zip is larger than 40 MB');
   return new Uint8Array(await r.arrayBuffer());
 }
-/** Saves a text file, or the next version of it. Gives back its id. */
-export async function leaveNote(parent: string, title: string, text: string, existing?: string): Promise<string> {
+/** Saves a file, or the next version of it. Gives back its id. */
+export async function leaveNote(parent: string, title: string, text: string | Uint8Array, existing?: string): Promise<string> {
   const base = await need();
   const name = title.replace(/[\\/:*?"<>|]+/g, ' ');
-  const send = (url: string, attributes: object) => { const f = new FormData(); f.append('attributes', JSON.stringify(attributes)); f.append('file', new Blob([text]), name); return call('POST', url, f); };
+  const send = (url: string, attributes: object) => { const f = new FormData(); f.append('attributes', JSON.stringify(attributes)); f.append('file', new Blob([text as never]), name); return call('POST', url, f); };
   let r = await send(`${base}/upload/files/${existing ? `${existing}/` : ''}content`, existing ? { name } : { name, parent: { id: parent } });
   if (r.status === 409 && r.json.context_info?.conflicts?.id) r = await send(`${base}/upload/files/${r.json.context_info.conflicts.id}/content`, { name });
   if (!r.json.entries?.[0]) throw new Error(`Box answered ${r.status}`);

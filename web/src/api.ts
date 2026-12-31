@@ -28,6 +28,8 @@ export const checkCode = () => ask<Code>('/api/code');
 export const lookInBox = () => ask<{ on: boolean; found: number }>('/api/box', {});
 export const addWork = (student: string, link: string) => ask<Submission>('/api/submissions', { student, link });
 export const markAgain = (id: string) => ask<Submission>(`/api/submissions/${id}/again`, {});
+/** The teacher's word about a problem. It goes into the class register in Box too. */
+export const teacherSays = (id: string, finding: string, no: boolean, add: string) => ask<Submission>(`/api/submissions/${id}/says/${finding}`, { no, add });
 /** The student's own link. Only the teacher can make it. */
 export const studentLink = (id: string, finding: string) => ask<{ key: string }>(`/api/submissions/${id}/link`).then(({ key }) => `${location.origin}/#talk/${id}/${finding}/${key}`);
 export async function answerQuestion(id: string, finding: string, given: Blob | string, key?: string): Promise<Reply> {
