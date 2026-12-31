@@ -6,106 +6,56 @@
 
 [![A student's calculator on the right shows 35 after 1 + 2 = and 5. On the left: what should happen, where in the code, a hint, and a question to ask the student](docs/pictures/problem.jpg)](https://red-pen-desk-caope.sprites.app)
 
-I teach students how to code online. I told a student to build a maze game in JavaScript, and the student used ChatGPT. When I asked for an explanation of how the code works, the answer was that ChatGPT said to do it like this. Then the student went silent and couldn't explain the logic. I had to walk them through it again until they understood how it works.
+I teach students how to code online. One of them built a maze game with ChatGPT. When I asked how the code works, the answer was that ChatGPT said to do it like this. Then the student went silent.
 
-What annoys me most is how long I spend going through students' code one by one, getting their projects to run, chasing errors they could have caught themselves, and writing the same feedback again and again. It's even worse when the code works but the student can't explain it.
+I also spend hours getting projects to run, chasing errors, and writing the same feedback again. So I built an agent that does those parts, and tells me who needs me first.
 
-So I built an agent that does those parts, and tells me what to ask when we talk.
+## Judges: 3 minutes
 
-| What takes my time | What Red Pen does |
-|---|---|
-| Knowing who needs me first | Opens with one name and the reasons, and keeps the same note in my Box |
-| Checking if they built what I asked for | Reads my assignment from Box and tries each line of it |
-| Getting each project to run | Builds and opens it on a separate computer |
-| Finding errors they could have caught | Clicks and types like a real person, and films what breaks |
-| Writing the same feedback again | Writes a note I can copy, and shows which students made the same mistake |
-| Checking if they really fixed it | Notices when they push or add a new zip, repeats the same clicks, and turns ✗ into ✓ |
-| Code that works but can't be explained | Gives me one question to ask about their own code, and what to listen for |
+Open the [live page](https://red-pen-desk-caope.sprites.app). No sign-in, and none of this needs a code.
 
-## Try it
+1. **Watch it break again.** Open a problem and press **Do these clicks again now**. A real computer repeats the clicks while you wait.
+2. **Answer out loud.** Press **Try answering it** and explain a student's code with your voice. Try a wrong answer first.
+3. **See it check my assignment.** On Student 8, press **You asked: 3 of 7 work**.
+4. **See it remember.** On Student 5, press **Learned from Student 2**.
+5. **Let a cheat try.** At the bottom, a cheating project really tries to get out of the lab.
 
-**Live page:** https://red-pen-desk-caope.sprites.app
+To mark a project of your own, use the code in my submission. It marks up to 2 for each of you, while there is AI credit.
 
-1. Open a problem and watch the clip.
-2. Press **Do these clicks again now**. Red Pen opens the student's project and repeats the same clicks while you wait. No AI is used, so it's free.
-3. On Student 1, press **Before and after**, then **Run both now**. Red Pen copies the whole lab and runs the student's first and newest versions at the same moment, side by side.
-4. On Student 5, press **Learned from Student 2**. You see the old break, and the same clicks breaking this project too.
-5. Go to the bottom and press **Let a cheat try now**. A cheating project really tries to get out of the lab, and you see what happened.
+## What it does by itself
 
-![The class page: seven students, each with red crosses for problems and a tick for a fix](docs/pictures/class.jpg)
+Every 5 minutes it looks for new work, day and night. When something new comes in, it:
 
-**Judges:** the code in my submission marks 2 projects of your choice for each of you, 8 in all. Put a GitHub link at the top and press **Mark it**. If Red Pen can't open a project, that one doesn't count.
+1. reads my assignment from Box
+2. opens the project on a separate computer and uses it like a real person
+3. films what breaks, and only keeps what it can make happen twice
+4. leaves the student a note with hints, and one question about their own code
+5. listens to their answer, and updates "Who to see first" in my Box
 
-The projects on the page are public beginner projects from GitHub, some in an older version. Their authors may have improved them since.
+When the student sends a fix, it repeats the same clicks and turns ✗ into ✓.
+
+## What breaks without each part
+
+| Part | What it does here | Without it |
+|---|---|---|
+| **Sprites** | Two computers. The desk holds the connectors. The lab runs student code, has no keys, and is wiped each time | A stranger's code would run next to my accounts |
+| **Box** | Holds my assignments, takes in zips, and gives back clips, notes and "Who to see first" | It wouldn't know what I asked for, and students without GitHub couldn't hand in |
+| **Pinecone** | Remembers the clicks that broke earlier projects, and tries them on similar new ones | Every student would start from zero |
+| **Deepgram** | Reads the question out, and turns the spoken answer into words | A student who explains better by talking would have to write |
 
 ## Does it work?
 
-**On 10 random student projects it had never seen, Red Pen found the same bug the student later fixed in 8 of them, for about 20 cents each.**
-
-The pass marks were written before the run ([PASS-AGENT-2.md](PASS-AGENT-2.md)). The result, with the misses, is in [RESULT-2.md](RESULT-2.md), and the 10 projects are in [test.json](test.json). That test used the first version of the agent, [desk/agent.ts](desk/agent.ts), which is kept here so it can be run again on your own Sprites: `LIMIT_USD=5 ./run.sh test`. It uses AI credit, and AI answers differ a little each time.
-
-The AI in that test, and on the live page, is Claude Sonnet 5.6, a paid model, through OpenRouter.
-
-**All 27 problems on the page at that time happened again when we repeated the clicks.** The pass mark was 25, set before the run. (Student 7 came later.) See [REPEAT.md](REPEAT.md).
-
-What went wrong along the way is written down too: [the first check of its memory failed](PASS-MEMORY.md), and [1 of its 27 questions for students was misleading](QUESTIONS.md).
-
-## How it works
-
-```
- GitHub link, or a zip in Box
-          |
-   red-pen-desk  ----- OpenRouter (thinks), Pinecone (remembers), Box (keeps clips)
-   holds the connectors, never runs student code
-          |
-          |  "open this project, press these buttons, film it"
-          v
-   red-pen-lab
-   runs student code, has no keys, wiped before the next student
-```
-
-**Two Sprites.** Student code is code from a stranger, and some of it is broken. It never runs on the computer that can use my accounts.
-
-- `red-pen-desk` reads the code, decides what to try, and judges what happened. It reaches OpenRouter, Pinecone and Box through Sprites connectors, so no key is stored on it.
-- `red-pen-lab` has a real browser. It has no connectors, and it can only reach package stores and a few addresses that serve web libraries. After each student it is put back to a clean checkpoint.
-- Four grants, all in one direction: the desk may ask the lab to use a project, wipe it, copy it, and delete the copy. Nothing goes the other way.
-
-### Built on Sprites 2
-
-| Sprites 2 feature | What Red Pen does with it |
+| What I checked | Result |
 |---|---|
-| Named services and service grants | The lab is a named service called `lab`. One grant lets only the desk reach it, at a private address |
-| A grant to restore another Sprite | The desk puts the lab back to its clean checkpoint before the next student's code runs. The lab can't do the same to the desk |
-| Checkpoints | Each deploy saves a new clean copy of the lab, and checks that a wipe really removes a leftover file |
-| Network policy | Allows package stores and web library addresses, and nothing else |
-| Forking | For **Before and after**, the desk copies the clean lab, runs one version on each, and deletes the copy. Both computers start out identical, so the student's change is the only difference |
-| Connectors | Only the desk has them, so no key is stored on either Sprite |
+| 10 random student projects it had never seen | It found the bug the student later fixed in [8 of 10](RESULT-2.md) |
+| 27 problems on the page, clicked again | [All 27 happened again](REPEAT.md) |
+| 7 things I asked for in a maze game | First run 6 right, so I fixed a rule. [Second run 7 right](PASS-BRIEF.md) |
+| 11 spoken answers, 5 of them right | [All 5 right ones explained, none of the others](PASS-SPOKEN.md) |
+| A night with nobody there | It looked [130 times, 125 of them alone](PASS-ALONE.md) |
 
-Before building on forking we tested it on our own Sprites, with the pass marks written first: [PASS-FORK.md](PASS-FORK.md).
+I wrote the pass marks before each run, and the failures are written down too. The 8 of 10 was measured with the first version of the agent. The spoken test used computer voices, and then my own. No class has used it yet.
 
-**Next step, not built yet:** with more Sprites, each student would get their own copy of the lab, so a whole class could be marked at once. Today it's one project at a time.
-
-![The cheating project tried six things and was stopped six times](docs/pictures/cheat.jpg)
-
-**A problem must happen twice.** Red Pen tries every check two times. If it can't make the problem happen and film it, it doesn't report it.
-
-**Pinecone remembers ways to break things.** It keeps the clicks that broke earlier projects, with no student names. When a similar project comes in, Red Pen tries those clicks on it. On Student 5, press **Learned from Student 2** to see one: the old break, the clicks it kept, how close it was by meaning, by words and by code, and the new project breaking the same way.
-
-**Students explain their own code out loud.** For each problem, Red Pen has one question about that student's code. If they hand in through Box, Red Pen puts their own link in the note it leaves them, so nobody has to send it. For the others I copy it. They hear the question, and answer by speaking. Deepgram turns it into words, and is told which names from their code to expect. AI then checks the idea, never the English. If the main step is missing, it asks one more question. The answer goes into "Who to see first.txt" in my Box by itself. I see "Explained it", "Explained part of it" or "Not yet", with the student's own words. There is no grade. A student who can't speak or has no microphone can type, and the problem can be read out to them.
-
-I tested it first with 10 answers I wrote: 5 right, one of them in Pidgin, and 5 bad, one of them asking for full marks. All 5 right ones were called explained, and none of the bad ones ([PASS-SPOKEN.md](PASS-SPOKEN.md)). Computer voices spoke them. Then I tried it with my own voice. At first it was too hard on a half answer, so I fixed that and added my words to the test. My full answer was heard word for word. I haven't tried it with a class yet. Run it again with `./spoken-test.sh`. On the page, press **Try answering it**. You don't need a code.
-
-**It works while nobody is watching.** Every 5 minutes it looks in Box and on GitHub for new work. In one night it looked 130 times, 125 of them while nobody had the page open ([PASS-ALONE.md](PASS-ALONE.md)). The page shows the count for the last 24 hours.
-
-**My assignment lives in Box.** I put it, as a PDF, a Word file or a text file, in the folder "What I asked for", named after the project, such as "Maze game". Before Red Pen marks a project with that name, it reads the assignment, tries each thing I asked for, and says which ones work, are broken or are missing. After every project it writes "Who to see first.txt" in my Box. `./brief.sh "briefs/Maze game.pdf"` puts one there.
-
-To see it, press **You asked: 3 of 7 work** on Student 8, a beginner's maze game. I found the true answers first, by playing it with a script. The first run got one of the 7 lines wrong, so I changed the rule and marked it again. The second run got all 7 right. It walked the 98 steps through the maze, won, started again, and filmed the clock running below zero. That run cost 27 cents, 2 more than I allowed ([PASS-BRIEF.md](PASS-BRIEF.md)).
-
-**No GitHub? Box is enough.** A student puts a zip of their project in their own Box folder. Red Pen finds it, and puts the clips and a note for the student back in that folder. The note gives a hint, not the answer. A second zip of the same project is treated as a new version. A zip with no web page in it is sent back with a reason, before any AI is used. On the page, Student 7 came in this way: a beginner's tic tac toe with 4 problems. For the second zip I fixed 2 of them, with AI help, and left 2 broken on purpose. Red Pen gave exactly 2 ✓ and kept 2 ✗ ([PASS-HANDIN.md](PASS-HANDIN.md)).
-
-**Box keeps the proof.** Every student has a folder. When a fix is pushed, the new clip becomes a new version of the same file, so before and after stay together.
-
-**There is a spending limit.** The desk counts the cost of every AI call and stops at the limit, even after a restart. Putting the page live again never raises it.
+More: [how it works and what I measured](HOW.md), and [what it can't do](LIMITS.md).
 
 ## Run the tests
 
@@ -117,10 +67,6 @@ cd red-pen
 ./test.sh
 ```
 
-There are 115 tests. 102 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
-
-The other 13 go through the whole journey with a real browser: a problem is found, filmed and remembered, a student explains it, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone, Box and Deepgram are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
-
 ## Set up your own
 
 You need the [Fly.io CLI](https://fly.io/docs/flyctl/install/) with Sprites. Add OpenRouter, Pinecone, Box and Deepgram as connectors, and limit them to Sprites whose name starts with `red-pen-desk`. Then:
@@ -130,10 +76,6 @@ You need the [Fly.io CLI](https://fly.io/docs/flyctl/install/) with Sprites. Add
 ./tools-check.sh   # makes the Pinecone index and the Box folder
 ./deploy.sh        # puts the page live and makes your teacher code
 ```
-
-## Limits
-
-Read [LIMITS.md](LIMITS.md). The short version: it helps a teacher look, it does not give marks, and it misses things.
 
 ## Made with
 

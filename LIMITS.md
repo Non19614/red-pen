@@ -4,7 +4,7 @@
 
 **It misses things.** In our test it found the bug the student later fixed in 8 of 10 projects, not in all of them. When it finds nothing, the page says "Nothing wrong seen". That is not the same as "nothing is wrong".
 
-**It checks what you asked for only as well as it can see it.** AI splits your brief into lines, chooses the clicks for each, and judges what happened. "Works" means it saw it work, not that it always works. "I could not find it" comes from reading the code and the page. A brief is found by its file name, so a project with another name is marked without one. It reads PDF, Word (.docx) and text files. A photo or a scan has no words it can read, and it says so. It reads the first 4,000 letters. Lines without a problem of their own are not tried again on a new version, and the page says so.
+**It checks what you asked for only as well as it can see it.** AI splits your brief into lines, chooses the clicks for each, and judges what happened. "Works" means it saw it work, not that it always works. "I could not find it" comes from reading the code and the page. A brief is found by its file name, so a project with another name is marked without one. It reads PDF, Word (.docx) and text files. A photo or a scan has no words it can read, and it says so. Box AI could read one, but the Fly.io connector doesn't let that through ([PASS-BOX.md](PASS-BOX.md)). It reads the first 4,000 letters. Lines without a problem of their own are not tried again on a new version, and the page says so.
 
 **"Start with" is a simple rule, not a judgement of the student.** First come projects that miss what you asked for, then those with most to fix, then those whose mistakes others make too.
 
