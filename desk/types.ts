@@ -8,7 +8,7 @@ export type Use = {
   ok: boolean; failed?: string; trail: string[]; text: string; elements: string[]; popups: string[]; popupCount: number; cancelled: number;
   hidden: string[]; errors: string[]; blocked: string[]; asked: string[]; faked: string[]; shot: string; clip: string; seconds: number;
 };
-export type Opened = { ok: boolean; how: string; log: string; files: { path: string; text: string }[] };
+export type Opened = { ok: boolean; how: string; log: string; files: { path: string; text: string }[]; /** the page it opened, when the project has no first page of its own */ start?: string };
 
 /** One thing Red Pen tries, as the teacher sees it live. */
 export type Try = { text: string; state: 'next' | 'trying' | 'checking' | 'broke' | 'same' | 'fine' | 'redo' | 'fixed' | 'unsure'; memory?: boolean };
@@ -53,7 +53,7 @@ export type Reply = { turn: Omit<Turn, 'missed'> & { missed?: string }; done: bo
 /** One line of what the teacher asked for, and how it went. */
 export type Asked = { want: string; state: 'works' | 'partly' | 'broken' | 'missing' | 'unsure'; /** the problem that shows it */ finding?: string; /** the version it was seen in */ sha: string };
 export type Submission = {
-  id: string; student: string; /** added with the judge code */ guest?: boolean; repo: string; /** the branch or version in the link, if it named one */ ref?: string; sha: string; /** handed in as a zip in this Box folder */ box?: { folder: string; project: string; sha: string; /** the note for the student */ note?: string }; addedAt: string; state: 'waiting' | 'marking' | 'done' | 'failed'; why?: string;
+  id: string; student: string; /** added with the judge code */ guest?: boolean; repo: string; /** the branch or version in the link, if it named one */ ref?: string; sha: string; /** handed in as a zip in this Box folder */ box?: { folder: string; project: string; sha: string; /** the note for the student */ note?: string; /** the problem it asked the student to explain, and for which version */ asked?: { finding: string; sha: string } }; addedAt: string; state: 'waiting' | 'marking' | 'done' | 'failed'; why?: string;
   about?: string; opened?: string; tried?: number; fromMemory?: number; findings: Finding[]; unfilmed: string[]; /** the name of the teacher's brief, and how each line of it went */ brief?: string; asked?: Asked[]; fakes: Fake[]; tries?: Try[]; progress?: Progress; picture?: string; usd: number; log: { at: string; text: string }[];
 };
 

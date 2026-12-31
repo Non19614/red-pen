@@ -16,6 +16,8 @@ STOP_AT="$(on red-pen-desk "cd ~/redpen/desk && npx tsx budget.ts ${BUDGET_USD:-
 LIMIT_USD="$(echo "$STOP_AT" | cut -d' ' -f2)"; SPENT="$(echo "$STOP_AT" | cut -d' ' -f3)"
 [[ "$LIMIT_USD" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "STOPPED: could not read the spending stop"; exit 1; }
 echo "OK    spent so far: \$$SPENT. AI work stops at \$$LIMIT_USD in all"
+PAGE_URL="$(f url -o "$ORG" -s red-pen-desk | grep -oE 'https://[a-z0-9.-]+' | head -1)"
+[ -n "$PAGE_URL" ] || { echo "STOPPED: could not read the address of your page"; exit 1; }
 for who in teacher judge; do # each code is made once and kept in this folder
   [ -s $who-code.txt ] || (umask 077; LC_ALL=C tr -dc 'a-hjkmnp-z2-9' </dev/urandom 2>/dev/null | head -c 12 > $who-code.txt; echo >> $who-code.txt) || true
   [ "$(tr -d '\n' < $who-code.txt | wc -c)" -ge 12 ] || { echo "STOPPED: could not make the $who code"; exit 1; }
@@ -24,7 +26,7 @@ tar czf /tmp/redpen-page.tgz page; chmod 644 /tmp/redpen-page.tgz
 f file push -o "$ORG" -s red-pen-desk /tmp/redpen-page.tgz /tmp/redpen-page.tgz
 on red-pen-desk 'cd ~/redpen && tar xzf /tmp/redpen-page.tgz 2>/dev/null; test -s clean-lab.txt && test -f page/app.js && echo "OK    page copied"; cd desk && npx tsx correct-labels.ts'
 f services register -o "$ORG" -s red-pen-desk http --port 8080 --protocol http --restart always \
-  --env "TEACHER_CODE=$(tr -d '\n' < teacher-code.txt)" --env "JUDGE_CODE=$(tr -d '\n' < judge-code.txt)" --env "TEACHER_NAME=${TEACHER_NAME:-Odun}" --env JUDGE_PROJECTS=8 --env JUDGE_EACH=2 --env "LIMIT_USD=$LIMIT_USD" \
+  --env "TEACHER_CODE=$(tr -d '\n' < teacher-code.txt)" --env "JUDGE_CODE=$(tr -d '\n' < judge-code.txt)" --env "TEACHER_NAME=${TEACHER_NAME:-Odun}" --env "PAGE_URL=$PAGE_URL" --env JUDGE_PROJECTS=8 --env JUDGE_EACH=2 --env "LIMIT_USD=$LIMIT_USD" \
   -- /bin/bash -lc 'cd /home/sprite/redpen/desk && export LAB_RESET="$(cat ../clean-lab.txt)" && exec npx tsx server.ts >> ../desk.log 2>&1' >/dev/null
 f services restart -o "$ORG" -s red-pen-desk http --yes >/dev/null 2>&1 || true
 on red-pen-desk 'for i in $(seq 40); do curl -fsS http://localhost:8080/health >/dev/null 2>&1 && ok=1 && break; sleep 1; done; [ "$ok" = 1 ] || { echo "STOPPED: the page did not start"; tail -20 ~/redpen/desk.log; exit 1; }

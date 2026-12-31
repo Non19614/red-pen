@@ -29,10 +29,13 @@ export function whoIs(given: string): Who | undefined {
 /** The secret part of a student's own link. It opens the questions about one project and nothing else. */
 export const studentKey = (id: string): string => createHmac('sha256', TEACHER || 'no teacher code').update(`talk ${id}`).digest('hex').slice(0, 24);
 export const isStudent = (id: string, given: string): boolean => same(given, studentKey(id));
-/** How many more projects this judge can have marked. */
-export function judgeLeft(who: string): number {
+/** The dearest project so far cost 33 cents. With less than this, a project could stop halfway, so it is not started. */
+const A_PROJECT = Number(process.env.A_PROJECT_USD ?? 0.35);
+export const enoughFor = (usd: number): number => Math.max(0, Math.floor((usd + 1e-9) / A_PROJECT));
+/** How many more projects this judge can have marked, with what is left of the AI credit. */
+export function judgeLeft(who: string, credit = Infinity): number {
   const u = uses();
-  return Math.max(0, Math.min(EACH - (u[who] ?? 0), LIMIT - sum(u)));
+  return Math.max(0, Math.min(EACH - (u[who] ?? 0), LIMIT - sum(u), enoughFor(credit)));
 }
 /** Takes one of the judge's projects, or says there are none left. */
 export function takeJudgeUse(who: string): void {

@@ -5,6 +5,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as box from './box.js';
 import { DATA, all, note, save, slug } from './store.js';
+import { studentKey } from './access.js';
+import { withTalks } from './talk.js';
 import type { Submission } from './types.js';
 import { zipFile } from './work.js';
 import { refuse } from './zip.js';
@@ -63,8 +65,15 @@ export async function lookInBox(only?: string): Promise<Submission[]> {
   return found;
 }
 
-/** What the student reads. No answer is given away, and the teacher's own question is left out. */
-export function letter(s: Submission): string {
+const PAGE = process.env.PAGE_URL ?? '';
+/** The one problem a student is asked to explain for this version: the first that is not fixed. Once they answered something, the teacher takes over. */
+export function toExplain(s: Submission): string | undefined {
+  if (!PAGE || !s.box || withTalks(s).findings.some((f) => f.talk)) return undefined;
+  const now = s.box.asked?.sha === s.box.sha ? s.findings.find((f) => f.id === s.box!.asked!.finding) : undefined;
+  return (now ?? s.findings.find((f) => f.status === 'broken' && f.question))?.id;
+}
+/** What the student reads. No answer is given away. The question itself waits behind their own link. */
+export function letter(s: Submission, link?: string): string {
   const left = s.findings.filter((f) => f.status !== 'fixed');
   const fixed = s.findings.filter((f) => f.status === 'fixed');
   const lines = [`Hello ${s.student},`, ''];
@@ -75,12 +84,16 @@ export function letter(s: Submission): string {
   if (left.length) {
     lines.push(left.length === 1 ? 'One thing to look at:' : `${left.length} things to look at:`, '');
     left.forEach((f, i) => lines.push(`${i + 1}. ${f.title}${f.status === 'unsure' ? ' (this part changed, so I am not sure any more: ask your teacher)' : ''}`, `   What should happen: ${f.expected}`, `   Hint: ${f.hint}`, ''));
+    if (link) lines.push('I also have one question about your own code. There is no grade. Open this, then say your answer out loud or type it:', link, '');
     lines.push('The clips next to this note show each one.', 'When you have changed something, zip your project again and put it in your folder, like the first time. I will do the same clicks again.', '', 'I am a computer program and I can be wrong. If you think I am, show your teacher.');
   }
   return `${lines.join('\n').trimEnd()}\n\nRed Pen\n`;
 }
 export async function answer(s: Submission): Promise<void> {
   if (!s.box) return;
-  try { s.box.note = await box.leaveNote(await box.projectFolder(s.student, s.repo.split('/')[1]), 'Note from Red Pen.txt', letter(s), s.box.note); note(s, 'Left a note for the student in Box'); }
+  const ask = toExplain(s);
+  try { s.box.note = await box.leaveNote(await box.projectFolder(s.student, s.repo.split('/')[1]), 'Note from Red Pen.txt', letter(s, ask && `${PAGE}/#talk/${s.id}/${ask}/${studentKey(s.id)}`), s.box.note); note(s, 'Left a note for the student in Box');
+    if (ask && (s.box.asked?.finding !== ask || s.box.asked.sha !== s.box.sha)) { s.box.asked = { finding: ask, sha: s.box.sha }; note(s, 'Asked the student to explain one part of their code'); }
+  }
   catch (e) { note(s, `Could not leave a note in Box: ${(e as Error).message}`); }
 }

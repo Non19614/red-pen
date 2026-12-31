@@ -3,12 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import { giveBack, isStudent, judgeLeft, studentKey, takeJudgeUse, visitor, whoIs, type Who } from './access.js';
-import { spent } from './ai.js';
+import { enoughFor, giveBack, isStudent, judgeLeft, studentKey, takeJudgeUse, visitor, whoIs, type Who } from './access.js';
+import { LIMIT, spent } from './ai.js';
 import { sharedMistakes } from './class.js';
 import { drill, lastDrill, saveDrill } from './drill.js';
 import { latest as newestOnGitHub, readLink } from './github.js';
-import { answer, isOn, lookInBox } from './handin.js';
+import { answer, isOn, lookInBox, toExplain } from './handin.js';
+import { lastDay, looked, pageUsed } from './looks.js';
 import { mark } from './mark.js';
 import { recheck } from './recheck.js';
 import * as box from './box.js';
@@ -69,7 +70,7 @@ async function handle(s: Submission): Promise<void> {
     await answer(s);
     s.state = 'done';
     note(s, 'Done');
-    if (!s.guest && isOn()) await box.leaveReport(inWords(teacherReport())).catch((e: Error) => console.log(`   Could not save the report in Box: ${e.message}`));
+    if (!s.guest && isOn()) await tellTeacher();
   } catch (e) {
     s.state = 'failed';
     s.why = (e as Error).message;
@@ -93,10 +94,14 @@ function look(): Promise<number> {
 /** Looks for new versions, so a student's fix is re-checked without anyone asking. */
 const TEACHER = process.env.TEACHER_NAME || 'Teacher';
 let watchedAt: string | undefined;
-const teacherReport = () => report(all().map(withTalks), TEACHER, watchedAt);
+const teacherReport = () => report(all().map(withTalks), TEACHER, watchedAt, lastDay());
+const tellTeacher = () => box.leaveReport(inWords(teacherReport())).then(() => undefined, (e: Error) => console.log(`   Could not save the report in Box: ${e.message}`));
 async function watch(): Promise<void> {
   watchedAt = new Date().toISOString();
+  looked();
   await look().catch((e: Error) => console.log(`   Could not look in Box: ${e.message}`));
+  // Nobody has asked this student to explain anything yet: put the question in their note.
+  if (isOn()) for (const s of all()) { const ask = s.state === 'done' && !s.box?.asked && toExplain(s); if (ask) await answer(s); }
   for (const s of all()) {
     if (s.guest || s.state !== 'done' || !s.findings.some((f) => f.status !== 'fixed')) continue;
     const sha = await latest(s).catch(() => s.sha);
@@ -164,6 +169,9 @@ async function add(who: Who, judge: string, student: string, link: string): Prom
     if (same.state !== 'marking') same.ref = ref;
     return again(same);
   }
+  // Better to say it now than to stop halfway. What is already waiting has to be paid too.
+  const ahead = all().filter((s) => s.tried === undefined && (s.state === 'waiting' || s.state === 'marking')).length;
+  if (enoughFor(LIMIT - spent()) <= ahead) throw new Error(`Red Pen’s AI credit is used up for now, so it cannot start a new project.${guest ? ' Everything else on the page still works, and uses none: every clip, “Do these clicks again now”, and “Before and after”.' : ''}`);
   const sha = await newestOnGitHub({ repo, ref }); // a wrong link must not cost a judge one of their projects
   if (guest) takeJudgeUse(judge);
   const s = save({ id: `${slug(name) || 'student'}-${randomUUID().slice(0, 6)}`, student: name, guest: guest || undefined, repo, ref, sha, addedAt: new Date().toISOString(), state: 'waiting', findings: [], unfilmed: [], fakes: [], usd: 0, log: [] });
@@ -203,6 +211,7 @@ async function readSound(req: IncomingMessage): Promise<Uint8Array> {
 createServer(async (req, res) => {
   try {
     const at = decodeURIComponent(new URL(req.url ?? '/', 'http://desk').pathname);
+    if (at !== '/health') pageUsed();
     const talk = at.match(/^\/api\/submissions\/([\w-]+)\/talk\/([\w-]+)$/);
     if (req.method === 'POST' && talk) {
       const s = load(talk[1]);
@@ -213,7 +222,9 @@ createServer(async (req, res) => {
       const type = String(req.headers['content-type'] ?? '').split(';')[0];
       // Another website cannot send either kind on somebody's behalf.
       const given = /^audio\/(webm|mp4|ogg|mpeg|wav|aac)$/.test(type) ? { sound: await readSound(req), type } : { text: String((await read(req)).text ?? '') };
-      return void json(res, 200, await answerTo(s, f, key ? { student: true } : { visitor: visitor(req.headers['x-visitor']) }, given));
+      const reply = await answerTo(s, f, key ? { student: true } : { visitor: visitor(req.headers['x-visitor']) }, given);
+      if (key && reply.done && isOn() && !s.guest) void tellTeacher();
+      return void json(res, 200, reply);
     }
     if (req.method === 'POST') {
       const body = await read(req);
@@ -234,7 +245,7 @@ createServer(async (req, res) => {
     }
     if (at === '/api/code') {
       const who = whoIs(String(req.headers['x-teacher-code'] ?? ''));
-      return void json(res, 200, { who: who ?? null, left: who === 'judge' ? judgeLeft(visitor(req.headers['x-visitor'])) : null });
+      return void json(res, 200, { who: who ?? null, left: who === 'judge' ? judgeLeft(visitor(req.headers['x-visitor']), LIMIT - spent()) : null });
     }
     if (at === '/health') return void json(res, 200, { ok: true });
     if (at === '/api/submissions') return void json(res, 200, all().map(withTalks).map(({ log, fakes, ...s }) => ({ ...s, latest: log.at(-1)?.text })));

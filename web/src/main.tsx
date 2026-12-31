@@ -93,7 +93,7 @@ function Add({ said, code, sending, send }: { said: string; code?: Code; sending
       <label class="field where">GitHub link <input name="link" required autoComplete="off" spellcheck={false} placeholder="github.com/name/project" /></label>
       <button class="key" disabled={sending}><span class="cap">{sending ? <Spinner /> : <Play />}</span>{sending ? 'Sending' : 'Mark it'}</button>
       {said && <p class="problem-text" role="alert">{said}</p>}
-      {!said && code?.who === 'judge' && <p class="judge-left" role="status">{code.left ? `Your judge code works. You can have ${plural(code.left, 'more project', 'more projects')} marked.` : 'You have used your judge projects. Every clip and every button below still works.'}</p>}
+      {!said && code?.who === 'judge' && <p class="judge-left" role="status">{code.left ? `Your judge code works. You can have ${plural(code.left, 'more project', 'more projects')} marked.` : 'No more new projects can be marked with this code right now. Every clip and every button below still works.'}</p>}
     </form>
     </>
   );
@@ -113,7 +113,7 @@ function CodeDialog({ again, close }: { again: () => void; close: () => void }) 
     <dialog ref={box} onClose={close} aria-labelledby="code-title">
       <form onSubmit={submit}>
         <h2 id="code-title">This needs a code</h2>
-        <p>Judges: your code is in the Hack-mas submission. It marks 2 projects for each of you. Without a code, you can still open every clip, do its clicks again and answer a question out loud.</p>
+        <p>Judges: your code is in the Hack-mas submission. It marks up to 2 projects for each of you, while there is AI credit. Without a code, you can still open every clip, do its clicks again and answer a question out loud.</p>
         <label class="field">Teacher or judge code <input name="code" type="password" required autoComplete="current-password" /></label>
         {tried && <p class="problem-text" role="alert">That code is not right.</p>}
         <div class="acts"><button class="key">Continue</button><button type="button" class="key plain" onClick={() => box.current?.close()}>Not now</button></div>

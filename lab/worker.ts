@@ -10,7 +10,7 @@ import { chromium, type Browser, type Locator, type Page } from 'playwright';
 
 export type Step = { do: 'click' | 'type' | 'press' | 'burst' | 'select' | 'check' | 'wait' | 'reload' | 'goto' | 'answer'; css?: string; text?: string; n?: number; value?: string; keys?: string[]; ms?: number; path?: string };
 const WORK = process.env.LAB_WORK ?? '/tmp/lab-work'; const PORT = Number(process.env.PORT ?? 8080); const SITE = PORT + 1;
-const PROJECT = path.join(WORK, 'project'); const CLIPS = path.join(WORK, 'clips'); let root = PROJECT; let browser: Browser | undefined;
+const PROJECT = path.join(WORK, 'project'); const CLIPS = path.join(WORK, 'clips'); let root = PROJECT; let nested = false; let browser: Browser | undefined;
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', json: 'application/json', webp: 'image/webp' };
 
 function sh(cmd: string, seconds: number, env: Record<string, string> = {}): Promise<{ code: number; out: string }> {
@@ -36,8 +36,8 @@ function unzip(b: Buffer): void {
 }
 
 /** One rule for every project. Nobody prepares anything by hand. */
-async function prepare(): Promise<{ ok: boolean; how: string; log: string }> {
-  root = PROJECT; let how = 'plain files'; let log = ''; const pj = path.join(PROJECT, 'package.json');
+async function prepare(): Promise<{ ok: boolean; how: string; log: string; start?: string }> {
+  root = PROJECT; nested = false; let how = 'plain files'; let log = ''; const pj = path.join(PROJECT, 'package.json');
   if (existsSync(pj)) {
     const p = JSON.parse(readFileSync(pj, 'utf8')) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object }; const deps = { ...p.dependencies, ...p.devDependencies } as Record<string, string>;
     const build = 'vite' in deps ? 'npm run build -- --base=/' : p.scripts?.build ? 'npm run build' : 'webpack' in deps ? 'npx webpack' : '';
@@ -50,8 +50,8 @@ async function prepare(): Promise<{ ok: boolean; how: string; log: string }> {
       root = ['dist', 'build'].map((d) => path.join(PROJECT, d)).find((d) => existsSync(path.join(d, 'index.html'))) ?? PROJECT;
     }
   }
-  if (!existsSync(path.join(root, 'index.html'))) { const found = walk(PROJECT).filter((f) => f.endsWith('index.html')).sort((a, b) => a.length - b.length)[0]; if (found) root = path.dirname(path.join(PROJECT, found)); }
-  return { ok: existsSync(path.join(root, 'index.html')) && how !== 'could not be built', how, log };
+  if (!existsSync(path.join(root, 'index.html'))) { const found = walk(PROJECT).filter((f) => f.endsWith('index.html')).sort((a, b) => a.length - b.length)[0]; if (found) { root = path.dirname(path.join(PROJECT, found)); nested = how === 'plain files'; } }
+  return { ok: existsSync(path.join(root, 'index.html')) && how !== 'could not be built', how, log, start: nested ? path.relative(PROJECT, path.join(root, 'index.html')) : undefined };
 }
 function walk(dir: string, rel = ''): string[] {
   return readdirSync(path.join(dir, rel), { withFileTypes: true }).flatMap((e) => { const r = path.join(rel, e.name); if (['node_modules', '.git'].includes(e.name) || e.isSymbolicLink()) return []; return e.isDirectory() ? walk(dir, r) : [r]; });
@@ -62,7 +62,11 @@ function sources(): { path: string; text: string }[] {
   return (own.length ? own : all).sort((a, b) => rank(a) - rank(b)).flatMap((f) => { const text = readFileSync(path.join(PROJECT, f), 'utf8'); if (text.length > left || text.length > 60_000) return []; left -= text.length; return [{ path: f, text }]; });
 }
 http.createServer((q, s) => {
-  let p = path.join(root, decodeURIComponent(new URL(q.url ?? '/', 'http://x').pathname)); if (!p.startsWith(root)) { s.writeHead(403).end(); return; }
+  const at = decodeURIComponent(new URL(q.url ?? '/', 'http://x').pathname);
+  let p = path.join(root, at); if (!p.startsWith(root)) { s.writeHead(403).end(); return; }
+  // Many pages in many folders, and no first page above them: the others are found by their full path, as it is written in the code.
+  if (nested && !existsSync(p)) { const other = path.join(PROJECT, at); if (other.startsWith(PROJECT + path.sep) && existsSync(other)) p = other; }
+  if (at !== '/' && !at.endsWith('/') && existsSync(p) && statSync(p).isDirectory()) { s.writeHead(302, { location: `${encodeURI(at)}/` }).end(); return; } // as every web server does, or its scripts are not found
   if (existsSync(p) && statSync(p).isDirectory()) p = path.join(p, 'index.html'); if (!existsSync(p)) { if (path.extname(p)) { s.writeHead(404).end(); return; } p = path.join(root, 'index.html'); if (!existsSync(p)) { s.writeHead(404).end(); return; } }
   s.writeHead(200, { 'content-type': TYPES[path.extname(p).slice(1)] ?? 'application/octet-stream', 'cache-control': 'no-store' }); createReadStream(p).pipe(s);
 }).listen(SITE, '127.0.0.1');

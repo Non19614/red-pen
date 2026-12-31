@@ -14,10 +14,10 @@ export function Did({ r }: { r: Report }) {
   return (
     <section class="teach did">
       <h2>What I did <Underline seed={6}>for you</Underline></h2>
-      <ul>{(all ? r.did : r.did.slice(0, 3)).map((d) => <li key={d.at + d.id}><p>{d.text}</p><time dateTime={d.at}>{when(d.at)}</time></li>)}</ul>
+      <ul>{(all ? r.did : r.did.slice(0, 3)).map((d) => <li key={d.at + d.text}><p>{d.text}</p><time dateTime={d.at}>{when(d.at)}</time></li>)}</ul>
       <div class="acts">
         {r.did.length > 3 && <button class="key small" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${r.did.length}`}</button>}
-        {r.lookedAt && <p class="soft">I last looked for new work on {when(r.lookedAt)}.</p>}
+        {r.lookedAt && <p class="soft">I last looked for new work on {when(r.lookedAt)}.{r.looks && r.looks.alone > 0 && ` In the last 24 hours I looked ${plural(r.looks.times, 'time')}, ${r.looks.alone} of them while nobody had this page open.`}</p>}
       </div>
     </section>
   );

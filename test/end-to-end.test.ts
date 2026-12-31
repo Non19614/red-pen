@@ -1,9 +1,9 @@
 // Runs the whole journey against the real lab: a student's work comes in, a fault is found and filmed, a second student is helped by memory,
 // the first student sends a fix, and the same clicks show it is fixed. Start the lab first (see README).
 import assert from 'node:assert/strict';
-import { execFile, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -33,7 +33,7 @@ before(async () => {
   await new Promise<void>((r) => standIns.listen(0, '127.0.0.1', r));
   const fake = `http://127.0.0.1:${(standIns.address() as AddressInfo).port}`;
   const dir = mkdtempSync(path.join(tmpdir(), 'desk-'));
-  env = { ...process.env, PORT: String(PORT), DATA_DIR: dir, SPENT_FILE: path.join(dir, 'spent.txt'), LAB_URL: process.env.LAB_URL ?? 'http://127.0.0.1:8080', AI_BASE: `${fake}/ai`, PINECONE_BASE: `${fake}/pinecone`, BOX_BASE: `${fake}/box`, DEEPGRAM_BASE: `${fake}/deepgram`, VISITOR_EACH: '2', GITHUB_URL: fake, CODELOAD_URL: fake, TEACHER_CODE: 'test-code', HAND_IN: 'on', TEACHER_NAME: 'Tola', JUDGE_CODE: 'judge-code', JUDGE_PROJECTS: '1', WATCH_MINUTES: '0.05' };
+  env = { ...process.env, PORT: String(PORT), DATA_DIR: dir, SPENT_FILE: path.join(dir, 'spent.txt'), LAB_URL: process.env.LAB_URL ?? 'http://127.0.0.1:8080', AI_BASE: `${fake}/ai`, PINECONE_BASE: `${fake}/pinecone`, BOX_BASE: `${fake}/box`, DEEPGRAM_BASE: `${fake}/deepgram`, VISITOR_EACH: '2', PAGE_URL: 'https://red.pen', GITHUB_URL: fake, CODELOAD_URL: fake, TEACHER_CODE: 'test-code', HAND_IN: 'on', TEACHER_NAME: 'Tola', JUDGE_CODE: 'judge-code', JUDGE_PROJECTS: '1', WATCH_MINUTES: '0.05' };
   desk = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
     cwd: path.join(import.meta.dirname, '../desk'), stdio: 'inherit',
     env,
@@ -198,10 +198,37 @@ test('a zip put in Box is marked, answered with a note, and a second zip turns t
   assert.equal(one.student, 'Bola');
   assert.equal(one.findings[0].status, 'broken');
   assert.equal(one.box!.note, '77');
+  // The note asks the student one question, behind their own link. Their answer goes to the teacher's file by itself.
+  const f = one.findings[0];
+  const letter = seen.boxTexts.filter((t) => t.includes('Note from Red Pen.txt')).at(-1)!;
+  const key = letter.match(new RegExp(`https://red\\.pen/#talk/${one.id}/${f.id}/([0-9a-f]{24})`))?.[1];
+  assert.ok(key, 'the note has the link');
+  assert.ok(!letter.includes(f.question!.ask));
+  assert.deepEqual(one.box!.asked, { finding: f.id, sha: one.box!.sha });
+  const notes = seen.boxTexts.filter((t) => t.includes('Note from Red Pen.txt')).length;
+  const said = await fetch(`${DESK}/api/submissions/${one.id}/talk/${f.id}`, { method: 'POST', headers: { 'content-type': 'audio/webm', 'x-student-key': key }, body: 'it shows two because it adds two' });
+  assert.equal(((await said.json()) as Reply).turn.level, 'explained');
+  const told = () => seen.boxTexts.some((t) => t.includes('Who to see first.txt') && t.includes('Listened to Bola') && t.includes('they explained it'));
+  for (let i = 0; i < 20 && !told(); i++) await new Promise((r) => setTimeout(r, 250));
+  assert.ok(told(), 'the teacher was told in Box');
+  await new Promise((r) => setTimeout(r, 3500)); // it looks again by itself, and does not write the same note twice
+  assert.equal(seen.boxTexts.filter((t) => t.includes('Note from Red Pen.txt')).length, notes);
   handIn('sum (1).zip', '1'); // nobody presses anything this time
   const two = await until(added.id, (s) => s.findings[0].looks.length > 1);
   assert.equal(two.findings[0].status, 'fixed');
   assert.notEqual(two.findings[0].looks[0].sha, two.findings[0].looks[1].sha);
+});
+test('every page of a project with many folders can be opened, and its scripts work', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'folders-'));
+  for (const [name, words] of [['one', 'First'], ['lessons/two', 'Second']]) {
+    mkdirSync(path.join(dir, 'work', name), { recursive: true });
+    writeFileSync(path.join(dir, 'work', name, 'index.html'), '<!doctype html><p id="p"></p><script src="main.js"></script>');
+    writeFileSync(path.join(dir, 'work', name, 'main.js'), `document.getElementById('p').textContent = '${words}'`);
+  }
+  const tar = execFileSync('tar', ['-C', dir, '-czf', '-', 'work']);
+  const show = "import('./lab.ts').then(async(l)=>{const o=await l.open(new Uint8Array(Buffer.from(process.env.TAR,'base64')));const t=[];for(const p of ['','/lessons/two/index.html','/lessons/two'])t.push((await l.use('folders',p?[{do:'goto',path:p}]:[])).text.trim());console.log(JSON.stringify([o.start,...t]))})";
+  const { stdout } = await promisify(execFile)(process.execPath, ['--import', 'tsx', '-e', show], { cwd: path.join(import.meta.dirname, '../desk'), env: { ...env, TAR: tar.toString('base64') } });
+  assert.deepEqual(JSON.parse(stdout), ['one/index.html', 'First', 'Second', 'Second']);
 });
 test('a sleeping lab is woken before it is wiped, and a lab that cannot be wiped is never used', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'reset-'));

@@ -11,12 +11,13 @@ export type Report = {
   did: Deed[];
   memory: { breaks: number; projects: number; tried: number; brokeAgain: number };
   /** when it last looked for new work by itself */ lookedAt?: string;
+  /** how often in the last 24 hours, and how often while nobody had the page open */ looks?: { times: number; alone: number };
 };
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const left = (s: Submission) => s.findings.filter((f) => f.status !== 'fixed');
 const project = (s: Submission) => s.repo.split('/')[1].replace(/[-_]+/g, ' ');
 
-export function report(all: Submission[], teacher: string, lookedAt?: string): Report {
+export function report(all: Submission[], teacher: string, lookedAt?: string, looks?: Report['looks']): Report {
   const own = all.filter((s) => !s.guest);
   const shared = sharedMistakes(own).filter((m) => m.students.length > 1);
   const common = (s: Submission) => new Set(shared.filter((m) => left(s).some((f) => f.mistake?.toLowerCase() === m.mistake.toLowerCase())).map((m) => m.mistake)).size;
@@ -44,7 +45,7 @@ export function report(all: Submission[], teacher: string, lookedAt?: string): R
       breaks: own.reduce((n, s) => n + s.findings.length, 0), projects: own.filter((s) => s.findings.length).length,
       tried: own.reduce((n, s) => n + (s.fromMemory ?? 0), 0), brokeAgain: own.reduce((n, s) => n + s.findings.filter((f) => f.origin || f.remembered).length, 0),
     },
-    lookedAt,
+    lookedAt, looks,
   };
 }
 /** The problem that is quickest to understand: a sum with a wrong answer if there is one, otherwise the shortest one that was filmed. */
@@ -59,6 +60,7 @@ function deeds(s: Submission): Deed[] {
   let came = '';
   for (const l of s.log) {
     if (/^(Came in|A new zip came in) through Box/.test(l.text)) came = l.text;
+    if (l.text.startsWith('Asked the student to explain')) out.push({ at: l.at, id: s.id, student: s.student, text: `Asked ${s.student} to explain one part of their ${project(s)}, with a link in their Box folder.` });
     if (l.text === 'Opened a clean lab') run = [];
     run.push(l);
     if (l.text !== 'Done') continue;

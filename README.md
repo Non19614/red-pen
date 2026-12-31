@@ -91,9 +91,11 @@ Before building on forking we tested it on our own Sprites, with the pass marks 
 
 **Pinecone remembers ways to break things.** It keeps the clicks that broke earlier projects, with no student names. When a similar project comes in, Red Pen tries those clicks on it. On Student 5, press **Learned from Student 2** to see one: the old break, the clicks it kept, how close it was by meaning, by words and by code, and the new project breaking the same way.
 
-**Students explain their own code out loud.** For each problem, Red Pen has one question about that student's code. They open their own link, hear the question, and answer by speaking. Deepgram turns it into words, and is told which names from their code to expect. AI then checks the idea, never the English. If the main step is missing, it asks one more question. I see "Explained it", "Explained part of it" or "Not yet", with the student's own words. There is no grade. A student who can't speak or has no microphone can type, and the problem can be read out to them.
+**Students explain their own code out loud.** For each problem, Red Pen has one question about that student's code. If they hand in through Box, Red Pen puts their own link in the note it leaves them, so nobody has to send it. For the others I copy it. They hear the question, and answer by speaking. Deepgram turns it into words, and is told which names from their code to expect. AI then checks the idea, never the English. If the main step is missing, it asks one more question. The answer goes into "Who to see first.txt" in my Box by itself. I see "Explained it", "Explained part of it" or "Not yet", with the student's own words. There is no grade. A student who can't speak or has no microphone can type, and the problem can be read out to them.
 
 I tested it first with 10 answers I wrote: 5 right, one of them in Pidgin, and 5 bad, one of them asking for full marks. All 5 right ones were called explained, and none of the bad ones ([PASS-SPOKEN.md](PASS-SPOKEN.md)). Computer voices spoke them. Then I tried it with my own voice. At first it was too hard on a half answer, so I fixed that and added my words to the test. My full answer was heard word for word. I haven't tried it with a class yet. Run it again with `./spoken-test.sh`. On the page, press **Try answering it**. You don't need a code.
+
+**It works while nobody is watching.** Every 5 minutes it looks in Box and on GitHub for new work. In one night it looked 130 times, 125 of them while nobody had the page open ([PASS-ALONE.md](PASS-ALONE.md)). The page shows the count for the last 24 hours.
 
 **My assignment lives in Box.** I put it, as a PDF, a Word file or a text file, in the folder "What I asked for", named after the project, such as "Maze game". Before Red Pen marks a project with that name, it reads the assignment, tries each thing I asked for, and says which ones work, are broken or are missing. After every project it writes "Who to see first.txt" in my Box. `./brief.sh "briefs/Maze game.pdf"` puts one there.
 
@@ -115,9 +117,9 @@ cd red-pen
 ./test.sh
 ```
 
-There are 111 tests. 99 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
+There are 115 tests. 102 check the rules one by one: which links are accepted, who may spend AI credit, when spending stops, and that nothing is called fixed or stopped without proof.
 
-The other 12 go through the whole journey with a real browser: a problem is found, filmed and remembered, a student explains it, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone, Box and Deepgram are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
+The other 13 go through the whole journey with a real browser: a problem is found, filmed and remembered, a student explains it, the next student is tested with it, a fix is noticed, and the same clicks turn it into ✓. GitHub, the AI, Pinecone, Box and Deepgram are replaced by stand-ins. On your computer the lab isn't locked, so the cheating project gets in, and the test checks that Red Pen says so.
 
 ## Set up your own
 

@@ -34,6 +34,7 @@ const ai = await import('../desk/ai.js');
 const { stopAt } = await import('../desk/budget.js');
 const { briefFor, follow, pick, settle } = await import('../desk/brief.js');
 const { wordsIn } = await import('../desk/words.js');
+const looks = await import('../desk/looks.js');
 const { aloud, names } = await import('../desk/voice.js');
 const { understand } = await import('../desk/spoken.js');
 const { inWords, report } = await import('../desk/teacher.js');
@@ -379,5 +380,28 @@ describe('talking about the code', () => {
     const r = report([s], 'Tola');
     assert.ok(r.start?.why.includes('Could not fully explain one of these out loud yet.'));
     assert.match(r.did[0].text, /^Listened to Ada’s answer about their sum: “Why\?”, and they could not explain it yet\.$/);
+  });
+});
+
+describe('working while nobody is watching', () => {
+  test('tells looks with an open page from looks with nobody there', () => {
+    const t = Date.parse('2026-12-30T10:00:00Z');
+    looks.pageUsed(t);
+    for (const after of [15, 119, 300, 600]) looks.looked(t + after * 1000);
+    assert.deepEqual(looks.lastDay(t + 700_000), { times: 4, alone: 2 });
+    assert.deepEqual(looks.lastDay(t + 90_000_000), { times: 0, alone: 0 });
+  });
+  test('the note has the link of the student, and never the question', () => {
+    const s = work({ findings: [finding({ question: { ask: 'SECRET?', listenFor: 'SECRET' } })] });
+    const t = handin.letter(s, 'https://red.pen/#talk/x/f1/key');
+    assert.ok(t.includes('https://red.pen/#talk/x/f1/key') && !t.includes('SECRET'));
+    assert.ok(!handin.letter(work({ findings: [finding({ status: 'fixed' })] }), 'https://red.pen/').includes('https://red.pen/'));
+  });
+});
+
+describe('AI credit that is almost used up', () => {
+  test('promises a judge only what can be paid for', () => {
+    assert.deepEqual([0.88, 0.7, 0.34, 0, -1].map(access.enoughFor), [2, 2, 0, 0, 0]);
+    assert.equal(access.judgeLeft('somebody new', 0.2), 0);
   });
 });
