@@ -36,6 +36,7 @@ const { briefFor, follow, pick, settle } = await import('../desk/brief.js');
 const { wordsIn } = await import('../desk/words.js');
 const looks = await import('../desk/looks.js');
 const lesson = await import('../desk/lesson.js');
+const alike = await import('../desk/alike.js');
 const register = await import('../desk/register.js');
 const { keepSays } = await import('../desk/says.js');
 const { writeSheets, readSheets } = await import('../desk/sheet.js');
@@ -481,6 +482,69 @@ describe('the planner', () => {
     for (let i = 0; i < 2; i++) await lesson.leave('Tola', async (t) => saved.push(t));
     assert.equal(saved.length, 1);
     assert.ok(!/slip/i.test(saved[0]));
+  });
+  test('one lesson in every file: the planner\u2019s, and before it exists the mistake most students make', () => {
+    const two = [work({ id: 'a', student: 'Ada', findings: [finding({ id: 'f1', mistake: 'Old result stays' })] }), work({ id: 'b', student: 'Bola', findings: [finding({ id: 'f2', mistake: 'Old result stays' })] })];
+    assert.match(inWords(report(two, 'Tola')), /One lesson would help 2 students: Old result stays\n/);
+    const planned = { topic: 'Check first', students: ['Ada', 'Bola', 'Chi'] } as unknown as Parameters<typeof report>[4];
+    assert.match(inWords(report(two, 'Tola', undefined, undefined, planned)), /One lesson would help 3 students: Check first\n {2}Ada, Bola, Chi\n/);
+  });
+  describe('compares a break the moment it is filmed', () => {
+    const ada = work({ id: 'a', student: 'Ada', repo: 'ada/sum', findings: [finding({ id: 'f1' })] });
+    const chi = work({ id: 'c', student: 'Chi', repo: 'chi/sum', findings: [finding({ id: 'f3' })] });
+    const near = (...ids: string[]) => { reply = (url) => (url.endsWith('/search') ? json({ matches: ids.map((_id) => ({ _id })) }) : json({})); };
+    const kept = () => asked.filter((a) => a.url.endsWith('/upsert'));
+    beforeEach(() => { store.save(ada); store.save(chi); });
+    test('finds the closest open problem of another student, never the student\u2019s own', async () => {
+      const bola = work({ id: 'b', student: 'Bola', state: 'marking', findings: [finding({ id: 'f2' })] });
+      near('f2', 'nobody', 'f3-said', 'f1');
+      await lesson.compare(bola, bola.findings[0]);
+      assert.equal(alike.withAlike(bola).findings[0].alike, 'f3');
+      assert.equal(kept().length, 1);
+      assert.match(kept()[0].url, /class-ideas/);
+      assert.ok(!/Bola/.test(kept()[0].body));
+    });
+    test('compares a visitor\u2019s break and never keeps it in the class\u2019s memory', async () => {
+      const guest = work({ id: 'g', student: 'Zoe', guest: true, state: 'marking', findings: [finding({ id: 'f9' })] });
+      near('f1');
+      await lesson.compare(guest, guest.findings[0]);
+      assert.equal(alike.withAlike(guest).findings[0].alike, 'f1');
+      assert.equal(kept().length, 0);
+      near('f9', 'f3'); // and nobody in the class is compared with a visitor
+      await lesson.compare(work({ id: 'b', student: 'Bola' }), finding({ id: 'f2' }));
+      assert.equal(alike.pairs().f2.to, 'f3');
+    });
+    test('compares the rest once, and again only when the other problem is gone', async () => {
+      writeFileSync(path.join(DIR, 'data', 'alike.json'), '{}');
+      near('f1', 'f3');
+      assert.equal(await lesson.compareRest([ada, chi]), 2);
+      assert.equal(await lesson.compareRest([ada, chi]), 0);
+      const fixed = { ...chi, findings: [finding({ id: 'f3', status: 'fixed' as const })] };
+      assert.equal(await lesson.compareRest([ada, fixed]), 1);
+      assert.equal(alike.pairs().f1.to, undefined);
+    });
+    test('the page shows a match only when it is a real one', () => {
+      const a = (more: Partial<Finding>) => work({ id: 'a', student: 'Ada', findings: [finding({ id: 'f1', alike: 'f3', ...more })] });
+      const c = (more: Partial<Finding>) => work({ id: 'c', student: 'Chi', findings: [finding({ id: 'f3', ...more })] });
+      const shown = (x: Submission, y: Submission) => words.likeIt([x, y], x, x.findings[0])?.s.student;
+      assert.equal(shown(a({}), c({ alike: 'f8' })), undefined); // closest, but not close
+      assert.equal(shown(a({}), c({ alike: 'f1' })), 'Chi');
+      assert.equal(shown(a({ mistake: 'Old result' }), c({ mistake: 'old result' })), 'Chi');
+      assert.equal(shown({ ...a({}), guest: true }, c({})), 'Chi');
+      assert.equal(words.likeIt([], a({}), undefined), undefined);
+    });
+    test('two agents that finish together keep both lines', async () => {
+      near('f1', 'f3');
+      await Promise.all(['x1', 'x2', 'x3', 'x4'].map((id) => lesson.compare(work({ id: 'b', student: 'Bola' }), finding({ id }))));
+      assert.deepEqual(['x1', 'x2', 'x3', 'x4'].map((id) => alike.pairs()[id]?.to), ['f1', 'f1', 'f1', 'f1']);
+    });
+    test('the listener leaves what was not explained, and nothing when it was', async () => {
+      near();
+      const said = (level: 'partly' | 'explained') => finding({ id: 'f7', talk: { at: '', tries: 1, level, turns: [{ ask: 'Why?', said: 'x', level, quote: '', missed: 'The second press.' }] } });
+      assert.equal(await lesson.shareHeard(ada, said('explained')), 0);
+      assert.equal(await lesson.shareHeard(ada, said('partly')), 1);
+      assert.match(kept().at(-1)!.body, /f7-said/);
+    });
   });
   test('takes the students from the slips, and refuses a lesson for one student', () => {
     const all = lesson.slips(list);

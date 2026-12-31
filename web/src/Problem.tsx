@@ -8,7 +8,7 @@ import { Together } from './Together.js';
 import { Mark, Play } from './Pen.js';
 import { Spinner } from './Progress.js';
 import { go } from './route.js';
-import { noteForStudent, projectName, readable } from './words.js';
+import { likeIt, noteForStudent, projectName, readable } from './words.js';
 
 const TAKE = { broken: 'broken', fixed: 'fixed', unsure: 'not sure' } as const;
 
@@ -22,6 +22,7 @@ export function Problem({ s, f, all, refresh }: { s: Submission; f: Finding; all
   const [said, say] = useState('');
   useEffect(() => choose(newest), [newest]);
 
+  const near = likeIt(all, s, f);
   const n = s.findings.indexOf(f);
   const busy = f.replay?.state === 'waiting' || f.replay?.state === 'running';
   const last = f.looks.at(-1);
@@ -58,6 +59,7 @@ export function Problem({ s, f, all, refresh }: { s: Submission; f: Finding; all
           <div><dt>Should happen</dt><dd>{f.expected}</dd></div>
           <div><dt>Where</dt><dd>{readable(f.cause)}</dd></div>
           <div><dt>Hint</dt><dd>{f.hint}</dd></div>
+          {near && <div><dt>Most like it</dt><dd><a href={`#${near.s.id}/${near.f.id}`}>{near.s.student}: {near.f.title}</a></dd></div>}
           {f.teacherAdds && <div><dt>You add</dt><dd>{f.teacherAdds}</dd></div>}
         </dl>
         {f.question && (

@@ -4,9 +4,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { JUDGE, LIMIT, ask, spent } from './ai.js';
+import { pair, pairs } from './alike.js';
 import * as memory from './memory.js';
-import { DATA } from './store.js';
-import type { Lesson, Submission } from './types.js';
+import { DATA, all as everything } from './store.js';
+import type { Finding, Lesson, Submission } from './types.js';
 
 export type Slip = { id: string; student: string; project: string; from: 'tester' | 'listener'; idea: string; mistake?: string };
 type State = { print?: string; lesson?: Lesson; days?: string[]; /** what is in Box now */ left?: string };
@@ -29,13 +30,34 @@ const A_DAY = 3; // each one costs about 2 cents
 
 /** What is still open in the class. `list` has the students' answers and the teacher's words on it. */
 export function slips(list: Submission[]): Slip[] {
-  return list.filter((s) => !s.guest && s.state === 'done').flatMap((s) => s.findings.filter((f) => !f.notAProblem).flatMap((f): Slip[] => {
-    const last = f.talk?.turns.at(-1);
-    return [
-      ...(f.status === 'fixed' ? [] : [{ id: f.id, student: s.student, project: s.repo, from: 'tester' as const, idea: `${f.title} ${f.cause}`.slice(0, 700), mistake: f.mistake }]),
-      ...(f.talk && f.talk.level !== 'explained' ? [{ id: `${f.id}-said`, student: s.student, project: s.repo, from: 'listener' as const, idea: `Could not explain: ${last!.ask} ${last!.missed}`.slice(0, 700) }] : []),
-    ];
-  }));
+  return list.filter((s) => !s.guest && s.state === 'done').flatMap((s) => s.findings.filter((f) => !f.notAProblem).flatMap((f) => [...(f.status === 'fixed' ? [] : [broke(s, f)]), ...heard(s, f)]));
+}
+const broke = (s: Submission, f: Finding): Slip => ({ id: f.id, student: s.student, project: s.repo, from: 'tester', idea: `${f.title} ${f.cause}`.slice(0, 700), mistake: f.mistake });
+function heard(s: Submission, f: Finding): Slip[] {
+  const last = f.talk?.turns.at(-1);
+  return f.talk && f.talk.level !== 'explained' ? [{ id: `${f.id}-said`, student: s.student, project: s.repo, from: 'listener', idea: `Could not explain: ${last!.ask} ${last!.missed}`.slice(0, 700) }] : [];
+}
+/** No student and no project is named in Pinecone. */
+export const share = (list: Slip[]): Promise<number> => memory.remember(list.map((s) => ({ _id: s.id, about: s.idea, cause: s.idea, title: s.from, project: 'class', steps: '[]' })), 'ideas');
+/** The listener leaves what a student could not explain as soon as they have answered. */
+export const shareHeard = (s: Submission, f: Finding): Promise<number> => (s.guest || f.notAProblem ? Promise.resolve(0) : share(heard(s, f)));
+/** The closest open problem of another student. Slips from an answer belong to the problem it was about. */
+function closest(near: string[], me: Slip, open: Map<string, Slip>): string | undefined {
+  return near.map((id) => open.get(id.replace(/-said$/, ''))).find((o) => o && o.student !== me.student)?.id;
+}
+/** The planner's work while the tester films the next break: it looks at once where this one belongs. A visitor's break is compared, and never kept in the class's memory. */
+export async function compare(s: Submission, f: Finding): Promise<void> {
+  const me = broke(s, f);
+  const [near] = await Promise.all([memory.nearIdeas(me.idea, 15), s.guest ? 0 : share([me])]);
+  pair(f.id, closest(near, me, new Map(slips(everything()).filter((x) => x.from === 'tester').map((x) => [x.id, x]))));
+}
+/** Compares what was never compared, and what was closest to a problem that is gone now. */
+export async function compareRest(list: Submission[]): Promise<number> {
+  const open = new Map(slips(list).filter((x) => x.from === 'tester').map((x) => [x.id, x]));
+  const p = pairs();
+  const rest = [...open.values()].filter((x) => !p[x.id] || (p[x.id].to && !open.has(p[x.id].to!)));
+  for (let i = 0; i < rest.length; i += 6) await Promise.all(rest.slice(i, i + 6).map(async (x) => pair(x.id, closest(await memory.nearIdeas(x.idea, 15), x, open))));
+  return rest.length;
 }
 export const printOf = (list: Slip[]): string => createHash('sha256').update(list.map((s) => s.id).sort().join(' ')).digest('hex').slice(0, 16);
 
@@ -65,7 +87,7 @@ export async function plan(list: Submission[], force = false): Promise<Lesson | 
   if (!force && st.print === print) return undefined;
   const days = (st.days ?? []).filter((d) => Date.parse(d) > Date.now() - 86_400_000);
   if (new Set(all.map((s) => s.student)).size < 2 || (!force && days.length >= A_DAY) || LIMIT - spent() < 0.1) return undefined;
-  await memory.remember(all.map((s) => ({ _id: s.id, about: s.idea, cause: s.idea, title: s.from, project: s.project, steps: '[]' })), 'ideas');
+  await share(all);
   await memory.settled(all[0].idea, all[0].id);
   const near = await neighbours(all);
   const before = await memory.lessonsBefore(all[0].idea);

@@ -1,4 +1,4 @@
-// The test behind PASS-HANDIN.md, H1 to H5: real Box, real lab, no AI. It uses its own notebook, so nothing appears on the page.
+// The test behind results/PASS-HANDIN.md, H1 to H5: real Box, real lab, no AI. It uses its own notebook, so nothing appears on the page.
 import { writeFileSync } from 'node:fs';
 import * as box from './box.js';
 import { call, connector } from './connectors.js';

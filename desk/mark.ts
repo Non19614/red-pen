@@ -6,6 +6,7 @@ import { type Brief, type Wanted, briefFor, settle } from './brief.js';
 import { filmIt } from './film.js';
 import { download } from './work.js';
 import * as lab from './lab.js';
+import { compare } from './lesson.js';
 import * as memory from './memory.js';
 import { thrownOut } from './says.js';
 import { QUESTION, RULES, STEPS, numbered, picture, project, seen } from './prompts.js';
@@ -68,16 +69,18 @@ export async function mark(s: Submission, knownMistakes: string[]): Promise<void
   const broken = tried.filter((t) => t.verdict?.verdict === 'broken' && t.verdict.title && (t.verdict.sure ?? 0) >= SURE);
   note(s, broken.length ? `${broken.length} looked wrong. Filming each one` : 'Nothing broke');
   const filmed = new Map<Tried, string>();
+  const comparing: Promise<void>[] = []; // the planner's work. It starts when a break is filmed, and the tester does not wait for it
   for (const [i, t] of broken.entries()) {
     stage(s, 'filming', i, broken.length);
     const f = await report(s, t, i, past);
-    if (f) filmed.set(t, f.id);
+    if (f) { filmed.set(t, f.id); t.line.finding = f.id; comparing.push(compare(s, f).catch((e: Error) => console.log(`   Could not compare a break: ${e.message}`))); }
     const old = t.check.memory === undefined ? undefined : past[t.check.memory];
     if (!f || !old) continue;
     const places = await memory.why(old.id, like, memory.codeWords(source), [s.repo]).catch(() => undefined); // only an explanation: marking goes on without it
     if (places) f.origin = { id: old.id, at: new Date().toISOString(), brought: past.length, fitted: added.length, ...places };
     save(s);
   }
+  await Promise.all(comparing);
   if (brief) {
     s.brief = brief.name;
     // Only Red Pen's own checks have numbers in the plan. They come first, in order.

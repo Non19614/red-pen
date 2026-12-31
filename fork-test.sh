@@ -1,5 +1,5 @@
 #!/bin/bash
-# The small test behind PASS-FORK.md: may the desk copy the lab? No AI credit. The live page is not changed.
+# The small test behind results/PASS-FORK.md: may the desk copy the lab? No AI credit. The live page is not changed.
 set -o pipefail; cd "$(dirname "$0")"; ORG="${ORG:-personal}"; FLY="${FLY:-fly}"; f() { "$FLY" sprites "$@"; }
 on() { s="$1"; shift; f exec -o "$ORG" -s "$s" --no-stdin --no-port-forward --timeout 10m -- bash -lc "$1"; }
 f file push -o "$ORG" -s red-pen-desk desk/fork-test.ts /home/sprite/redpen/desk/fork-test.ts || exit 1

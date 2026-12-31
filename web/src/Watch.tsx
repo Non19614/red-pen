@@ -3,7 +3,7 @@ import type { Submission, Try } from '../../desk/types.js';
 import { Mark, Rule, Underline } from './Pen.js';
 import { Spinner, Steps } from './Progress.js';
 import { go } from './route.js';
-import { projectName, working } from './words.js';
+import { likeIt, projectName, working } from './words.js';
 
 const STATE: Record<Try['state'], string> = {
   next: 'Next', trying: 'Trying now', checking: 'Looking at what happened', broke: 'Broke', same: 'Same problem as one above', fine: 'Nothing wrong seen',
@@ -11,7 +11,9 @@ const STATE: Record<Try['state'], string> = {
 };
 const MARK: Partial<Record<Try['state'], 'broken' | 'fixed' | 'unsure'>> = { broke: 'broken', same: 'broken', fine: 'fixed', fixed: 'fixed', unsure: 'unsure' };
 
-export function Watch({ s, ahead }: { s: Submission; ahead: number }) {
+export function Watch({ s, all, ahead }: { s: Submission; all: Submission[]; ahead: number }) {
+  /** The planner says where a break belongs while the tester is still filming the next one. */
+  const like = (id?: string) => { const x = likeIt(all, s, s.findings.find((f) => f.id === id)); return x ? <small>The planner: most like {x.s.student}’s “{x.f.title}”</small> : null; };
   const done = !working(s);
   const first = s.findings[0];
   const shortName = s.student.length < 16 ? s.student.replace(/ /g, '\u00a0') : s.student; // keep a short name on one line
@@ -42,7 +44,7 @@ export function Watch({ s, ahead }: { s: Submission; ahead: number }) {
           <ol>{s.tries.map((t, i) => (
             <li key={i} class={t.state}>
               <span class="sign">{MARK[t.state] ? <Mark kind={MARK[t.state]!} seed={i + 2} /> : !done && (t.state === 'trying' || t.state === 'checking') ? <Spinner /> : null}</span>
-              <p>{t.text}{t.memory && <small>Tried because it broke an earlier project</small>}</p>
+              <p>{t.text}{t.memory && <small>Tried because it broke an earlier project</small>}{like(t.finding)}</p>
               <span class="state">{STATE[t.state]}</span>
             </li>
           ))}</ol>

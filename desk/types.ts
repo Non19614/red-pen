@@ -11,7 +11,7 @@ export type Use = {
 export type Opened = { ok: boolean; how: string; log: string; files: { path: string; text: string }[]; /** the page it opened, when the project has no first page of its own */ start?: string };
 
 /** One thing Red Pen tries, as the teacher sees it live. */
-export type Try = { text: string; state: 'next' | 'trying' | 'checking' | 'broke' | 'same' | 'fine' | 'redo' | 'fixed' | 'unsure'; memory?: boolean };
+export type Try = { text: string; state: 'next' | 'trying' | 'checking' | 'broke' | 'same' | 'fine' | 'redo' | 'fixed' | 'unsure'; memory?: boolean; /** the problem it became */ finding?: string };
 /** The same clicks done again because someone pressed the button. No AI is used. */
 export type Replay = { state: 'waiting' | 'running' | 'done' | 'failed'; at: string; clip?: string; why?: string };
 
@@ -41,6 +41,7 @@ export type Finding = {
   replay?: Replay;
   together?: Together;
   question?: Question;
+  /** the closest problem of another student, by its id, added when the page asks */ alike?: string;
   /** what the student said about it, added when the page asks */ talk?: Talk;
   /** what the teacher wrote about it in the class register, added when the page asks */ notAProblem?: boolean; teacherAdds?: string;
 };

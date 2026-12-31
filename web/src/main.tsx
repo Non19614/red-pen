@@ -60,7 +60,7 @@ function App() {
         {!data ? !lost && <p class="opening" role="status"><Spinner />Opening the register</p>
           : talking && question?.question ? <TalkPage key={question.id} s={talking} f={question} mic={data.talk} link={route[3]} refresh={refresh} />
           : route[0] === 'talk' ? <p class="opening">This question is not here any more. Please ask your teacher for a new link.</p>
-          : watched ? <Watch s={watched} ahead={data.all.filter((s) => s.id !== watched.id && (s.state === 'marking' || (s.state === 'waiting' && s.addedAt < watched.addedAt))).length} />
+          : watched ? <Watch s={watched} all={data.all} ahead={data.all.filter((s) => s.id !== watched.id && (s.state === 'marking' || (s.state === 'waiting' && s.addedAt < watched.addedAt))).length} />
           : <Register all={data.all} shared={data.shared} report={data.report} talk={data.talk} open={route} refresh={refresh} again={(id) => asTeacher(() => markAgain(id))} />}
         {home && <Listens r={data.report} all={data.all} />}
         {home && data.box && <Files all={data.all} />}

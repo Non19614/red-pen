@@ -97,7 +97,7 @@ function look(): Promise<number> {
 /** Looks for new versions, so a student's fix is re-checked without anyone asking. */
 const TEACHER = process.env.TEACHER_NAME || 'Teacher';
 let watchedAt: string | undefined;
-const teacherReport = () => report(all().map(withTalks), TEACHER, watchedAt, lastDay());
+const teacherReport = () => report(all().map(withTalks), TEACHER, watchedAt, lastDay(), lesson.lastLesson());
 /** Reads the teacher's words in the register, and changes the note of each student they are about. */
 async function readRegister(): Promise<boolean> {
   const changed = await register.sync().catch((e: Error) => { console.log(`   Could not use the class register: ${e.message}`); return [] as string[]; });
@@ -110,10 +110,12 @@ async function planLesson(): Promise<void> {
   await lesson.plan(all().map(withTalks)).catch((e: Error) => console.log(`   No lesson was planned: ${e.message}`));
   await lesson.leave(TEACHER, box.leaveLesson).catch((e: Error) => console.log(`   Could not save the lesson in Box: ${e.message}`));
 }
+let told: string | undefined; // what "Who to see first" says now
 /** "Who to see first", and the register, in the teacher's Box. */
 async function tellTeacher(withRegister = false): Promise<void> {
   if (withRegister) await readRegister();
-  await box.leaveReport(inWords(teacherReport())).then(() => lookAtBox(), (e: Error) => console.log(`   Could not save the report in Box: ${e.message}`));
+  const text = inWords(teacherReport());
+  await box.leaveReport(text).then(() => { told = text; return lookAtBox(); }, (e: Error) => console.log(`   Could not save the report in Box: ${e.message}`));
 }
 async function watch(): Promise<void> {
   watchedAt = new Date().toISOString();
@@ -123,6 +125,8 @@ async function watch(): Promise<void> {
   // Nobody has asked this student to explain anything yet: put the question in their note.
   if (isOn()) for (const s of all()) { const ask = s.state === 'done' && !s.box?.asked && toExplain(s); if (ask) await answer(s); }
   await planLesson();
+  if (lesson.planning()) await lesson.compareRest(all().map(withTalks)).catch((e: Error) => console.log(`   Could not compare the class: ${e.message}`));
+  if (isOn() && told !== inWords(teacherReport())) await tellTeacher(); // a new lesson, or the teacher changed their mind
   if (isOn()) await lookAtBox().catch((e: Error) => console.log(`   Could not show what is in Box: ${e.message}`));
   for (const s of all()) {
     if (s.guest || s.state !== 'done' || !s.findings.some((f) => f.status !== 'fixed')) continue;
@@ -245,7 +249,11 @@ createServer(async (req, res) => {
       // Another website cannot send either kind on somebody's behalf.
       const given = /^audio\/(webm|mp4|ogg|mpeg|wav|aac)$/.test(type) ? { sound: await readSound(req), type } : { text: String((await read(req)).text ?? '') };
       const reply = await answerTo(s, f, key ? { student: true } : { visitor: visitor(req.headers['x-visitor']) }, given);
-      if (key && reply.done && isOn() && !s.guest) void tellTeacher(true);
+      if (key && reply.done && !s.guest) {
+        const now = withTalks(load(s.id)!);
+        void lesson.shareHeard(now, now.findings.find((x) => x.id === f.id)!).catch((e: Error) => console.log(`   Could not share an answer: ${e.message}`));
+        if (isOn()) void tellTeacher(true);
+      }
       return void json(res, 200, reply);
     }
     const mine = at.match(/^\/api\/submissions\/([\w-]+)\/says\/([\w-]+)$/);

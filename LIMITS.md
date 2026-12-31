@@ -1,16 +1,16 @@
 # What Red Pen does not do
 
-**It does not give marks, and it does not prove cheating.** "Ask them this" gives a teacher a question to ask. What the answer means is up to the teacher. AI wrote both the question and the answer, and it can be wrong: 1 of 27 was misleading when we checked ([QUESTIONS.md](QUESTIONS.md)).
+**It does not give marks, and it does not prove cheating.** "Ask them this" gives a teacher a question to ask. What the answer means is up to the teacher. AI wrote both the question and the answer, and it can be wrong: 1 of 27 was misleading when we checked ([QUESTIONS.md](results/QUESTIONS.md)).
 
 **It misses things.** In our test it found the bug the student later fixed in 8 of 10 projects, not in all of them. When it finds nothing, the page says "Nothing wrong seen". That is not the same as "nothing is wrong".
 
-**It checks what you asked for only as well as it can see it.** AI splits your brief into lines, chooses the clicks for each, and judges what happened. "Works" means it saw it work, not that it always works. "I could not find it" comes from reading the code and the page. A brief is found by its file name, so a project with another name is marked without one. It reads PDF, Word (.docx), text files and photos (JPG, PNG). A photo is read by Red Pen's own AI, once, for about a cent, and it can read a word wrongly. Box AI could do it, but the Fly.io connector doesn't let that through ([PASS-BOX.md](PASS-BOX.md)). A PDF that is only a scan has no words it can read, and it says so. It reads the first 4,000 letters. Lines without a problem of their own are not tried again on a new version, and the page says so.
+**It checks what you asked for only as well as it can see it.** AI splits your brief into lines, chooses the clicks for each, and judges what happened. "Works" means it saw it work, not that it always works. "I could not find it" comes from reading the code and the page. A brief is found by its file name, so a project with another name is marked without one. It reads PDF, Word (.docx), text files and photos (JPG, PNG). A photo is read by Red Pen's own AI, once, for about a cent, and it can read a word wrongly. Box AI could do it, but the Fly.io connector doesn't let that through ([PASS-BOX.md](results/PASS-BOX.md)). A PDF that is only a scan has no words it can read, and it says so. It reads the first 4,000 letters. Lines without a problem of their own are not tried again on a new version, and the page says so.
 
 **"Start with" is a simple rule, not a judgement of the student.** First come projects that miss what you asked for, then those with most to fix, then those whose mistakes others make too.
 
 **The test is small.** 10 projects, one run, and one judge: Claude, the AI that also helped build Red Pen, and which had read the fixes. The pass marks were written before the run. Of 37 problems reported, 1 was wrong and 2 more can be argued about. The numbers belong to the version tested on 28 December 2026. The part that plans the checks was changed afterwards, and the test was not run again.
 
-**The memory is a small help so far.** Our first check of it failed. In the second, a problem from an earlier student led Red Pen to one its own list had missed in 1 of 2 projects. Two projects cannot show that memory makes it better in general ([PASS-MEMORY.md](PASS-MEMORY.md)).
+**The memory is a small help so far.** Our first check of it failed. In the second, a problem from an earlier student led Red Pen to one its own list had missed in 1 of 2 projects. Two projects cannot show that memory makes it better in general ([PASS-MEMORY.md](results/PASS-MEMORY.md)).
 
 **It works with web pages only.** The project must be public on GitHub and must open in a browser: plain HTML, or a build made with npm. It cannot use projects that need a sign-in, a database or their own server.
 
@@ -26,7 +26,9 @@
 
 **A student gets their question by themselves only through Box.** One question for each version they hand in, until they answer one. For students on GitHub, the teacher copies the link. Anybody who has the link can answer as that student.
 
-**The lesson is a suggestion.** The planner is AI, and it can group problems that only look alike. The students it names always come from real open problems. It plans again only when the class has changed, at most 3 times a day, for about 2 cents each. The three agents take turns: they do not work at the same time.
+**"Most like it" can be wrong.** It compares problems by meaning and by words, so two can look alike for different reasons. The page leaves out most weak matches, not all.
+
+**The lesson is a suggestion.** The planner is AI, and it can group problems that only look alike. The students it names always come from real open problems. It plans again only when the class has changed, at most 3 times a day, for about 2 cents each. There is one lab, so the tester works on one project at a time. The planner compares each break while the tester films the next one, but it writes a new lesson only when the project is done.
 
 **The class register is read every 5 minutes, not at once.** If I change it at the same moment as Red Pen, one of the two versions wins, so I close it when I'm done. If the file can't be read any more, Red Pen leaves it alone and stops updating it. Anybody I share that file with can write in it.
 

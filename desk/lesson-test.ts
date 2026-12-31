@@ -1,4 +1,4 @@
-// The test behind PASS-LESSON.md, with the real Pinecone, the real AI and the real Box. About 2 cents.
+// The test behind results/PASS-LESSON.md, with the real Pinecone, the real AI and the real Box. About 2 cents.
 import { writeFileSync } from 'node:fs';
 import * as box from './box.js';
 import { lessonInWords, neighbours, plan, slips } from './lesson.js';

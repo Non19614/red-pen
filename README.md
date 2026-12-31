@@ -38,7 +38,7 @@ When the student sends a fix, it repeats the same clicks and turns ✗ into ✓.
 
 ## Three agents, one shared memory
 
-Each has its own job and its own instructions. They run on the same Sprite, and leave work for each other in Pinecone and in my Box folder.
+Each has its own job and its own instructions. They run on the same Sprite, and leave work for each other in Pinecone and in my Box folder. They don't wait for each other: while the tester films the next break, the planner is already comparing the last one with the class.
 
 | Agent | Reads | Leaves for the others |
 |---|---|---|
@@ -64,20 +64,21 @@ Each has its own job and its own instructions. They run on the same Sprite, and 
 
 ### Why Box, but not Box AI
 
-Red Pen uses Box every day it runs. I wanted Box AI too, to read a photo of a printed assignment. I tried it, and got `403 endpoint is not supported by the Box connector`. The Fly.io connector lets through folders, uploads and downloads, and nothing else we tried. A key of my own would have worked around it, but then a secret would sit on the Sprite, and Red Pen's rule is that no key is ever stored there. So Box holds the photo, and Red Pen's own AI reads it. The day the connector allows Box AI, I would use it. What we tried is in [PASS-BOX.md](PASS-BOX.md).
+Red Pen uses Box every day it runs. I wanted Box AI too, to read a photo of a printed assignment. I tried it, and got `403 endpoint is not supported by the Box connector`. The Fly.io connector lets through folders, uploads and downloads, and nothing else we tried. A key of my own would have worked around it, but then a secret would sit on the Sprite, and Red Pen's rule is that no key is ever stored there. So Box holds the photo, and Red Pen's own AI reads it. The day the connector allows Box AI, I would use it. What we tried is in [PASS-BOX.md](results/PASS-BOX.md).
 
 ## Does it work?
 
 | What I checked | Result |
 |---|---|
-| 10 random student projects it had never seen | It found the bug the student later fixed in [8 of 10](RESULT-2.md) |
-| 27 problems on the page, clicked again | [All 27 happened again](REPEAT.md) |
-| 7 things I asked for in a maze game | First run 6 right, so I fixed a rule. [Second run 7 right](PASS-BRIEF.md) |
-| 11 spoken answers, 5 of them right | [All 5 right ones explained, none of the others](PASS-SPOKEN.md) |
-| My words in the class register, in the real Box | The student's note [changed by itself in 5 minutes](PASS-BOX.md) |
-| A picture of a printed assignment | [All 7 lines read](PASS-BOX.md), for 0.6 cents |
-| One lesson for the class, from 31 open problems | It chose one idea that [6 students](PASS-LESSON.md) are missing. I read it, and I would teach it |
-| A night with nobody there | It looked [130 times, 125 of them alone](PASS-ALONE.md) |
+| 10 random student projects it had never seen | It found the bug the student later fixed in [8 of 10](results/RESULT-2.md) |
+| 27 problems on the page, clicked again | [All 27 happened again](results/REPEAT.md) |
+| 7 things I asked for in a maze game | First run 6 right, so I fixed a rule. [Second run 7 right](results/PASS-BRIEF.md) |
+| 11 spoken answers, 5 of them right | [All 5 right ones explained, none of the others](results/PASS-SPOKEN.md) |
+| My words in the class register, in the real Box | The student's note [changed by itself in 5 minutes](results/PASS-BOX.md) |
+| A picture of a printed assignment | [All 7 lines read](results/PASS-BOX.md), for 0.6 cents |
+| One lesson for the class, from 31 open problems | It chose one idea that [6 students](results/PASS-LESSON.md) are missing. I read it, and I would teach it |
+| All three agents writing in one memory at once | In 121 seconds the listener did 6 jobs and the planner made 333 searches. [Nothing was lost](results/PASS-AGENTS.md) |
+| A night with nobody there | It looked [130 times, 125 of them alone](results/PASS-ALONE.md) |
 
 I wrote the pass marks before each run, and the failures are written down too. The 8 of 10 was measured with the first version of the agent. The spoken test used computer voices, and then my own. No class has used it yet.
 

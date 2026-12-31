@@ -1,4 +1,4 @@
-// The check behind PASS-BOX.md: what Box allows through the connector. It makes its own folder and removes it. No AI credit of mine.
+// The check behind results/PASS-BOX.md: what Box allows through the connector. It makes its own folder and removes it. No AI credit of mine.
 import { readFileSync } from 'node:fs';
 import { call, connector } from './connectors.js';
 

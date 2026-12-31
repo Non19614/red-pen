@@ -2,7 +2,7 @@
 
 Written before the run, 30 December 2026.
 
-The brief is [briefs/Maze game.txt](briefs/Maze%20game.txt), 7 lines, read from Box. The project is a public beginner's maze game, `jaredden1/Maze-Escape-Project-One`, version `415d459`. Red Pen has never seen it.
+The brief is [briefs/Maze game.txt](../briefs/Maze%20game.txt), 7 lines, read from Box. The project is a public beginner's maze game, `jaredden1/Maze-Escape-Project-One`, version `415d459`. Red Pen has never seen it.
 
 The true answers were found first, without AI, by playing the game with a script:
 

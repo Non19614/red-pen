@@ -1,6 +1,6 @@
 // What Red Pen tells its teacher first: who to see, what to teach everybody, and what it did by itself. Worked out from its own notebook, without AI.
 import { sharedMistakes } from './class.js';
-import type { Finding, Submission } from './types.js';
+import type { Finding, Lesson, Submission } from './types.js';
 
 export type Deed = { at: string; id: string; student: string; text: string };
 export type Report = {
@@ -17,7 +17,7 @@ const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const left = (s: Submission) => s.findings.filter((f) => f.status !== 'fixed' && !f.notAProblem);
 const project = (s: Submission) => s.repo.split('/')[1].replace(/[-_]+/g, ' ');
 
-export function report(all: Submission[], teacher: string, lookedAt?: string, looks?: Report['looks']): Report {
+export function report(all: Submission[], teacher: string, lookedAt?: string, looks?: Report['looks'], planned?: Lesson): Report {
   const own = all.filter((s) => !s.guest);
   const shared = sharedMistakes(own).filter((m) => m.students.length > 1);
   const common = (s: Submission) => new Set(shared.filter((m) => left(s).some((f) => f.mistake?.toLowerCase() === m.mistake.toLowerCase())).map((m) => m.mistake)).size;
@@ -34,11 +34,13 @@ export function report(all: Submission[], teacher: string, lookedAt?: string, lo
     const stuck = left(first).filter((f) => f.talk && f.talk.level !== 'explained').length;
     if (stuck) why.push(`Could not fully explain ${stuck === 1 ? 'one of these' : `${stuck} of these`} out loud yet.`);
   }
-  const lesson = shared.find((m) => m.stillBroken > 0);
+  // The planner's lesson if there is one, so every page and file names the same lesson. Before that, the mistake most students make.
+  const most = shared.find((m) => m.stillBroken > 0);
+  const lesson = planned ? { mistake: planned.topic, students: planned.students } : most && { mistake: most.mistake, students: most.students };
   return {
     teacher,
     start: first && { id: first.id, student: first.student, finding: clearest(first)?.id, why },
-    lesson: lesson && { mistake: lesson.mistake, students: lesson.students },
+    lesson,
     canWait: own.filter((s) => s.state === 'done' && !order.includes(s)).map((s) => s.student),
     did: own.flatMap((s) => [...deeds(s), ...listened(s)]).sort((a, b) => b.at.localeCompare(a.at)),
     memory: {

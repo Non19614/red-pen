@@ -26,7 +26,7 @@ export function Register({ all, shared, report, talk, open, refresh, again }: { 
       <Did r={report} />
       {together.length > 0 && (
         <section class="teach">
-          <h2>Worth teaching <Underline seed={8}>the whole class</Underline></h2>
+          <h2>Mistakes they <Underline seed={8}>share</Underline></h2>
           <ul>{together.map((m) => <li key={m.mistake}><strong>{m.mistake}</strong><span>{plural(m.students.length, 'student')}: {m.students.join(', ')}</span></li>)}</ul>
         </section>
       )}

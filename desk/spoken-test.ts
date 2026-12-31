@@ -1,4 +1,4 @@
-// The test behind PASS-SPOKEN.md. The answers were written by hand before the run.
+// The test behind results/PASS-SPOKEN.md. The answers were written by hand before the run.
 import { spent } from './ai.js';
 import { understand } from './spoken.js';
 import { load } from './store.js';

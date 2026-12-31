@@ -1,4 +1,4 @@
-// The small test behind PASS-FORK.md. It does not touch the page or the notebook. Only a copy called red-pen-twin is made and deleted.
+// The small test behind results/PASS-FORK.md. It does not touch the page or the notebook. Only a copy called red-pen-twin is made and deleted.
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { download } from './work.js';

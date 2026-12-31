@@ -247,6 +247,10 @@ test('a zip put in Box is marked, answered with a note, and a second zip turns t
   assert.ok(l.students.length >= 2 && l.students.every((n) => ['Ada', 'Bola'].includes(n)));
   assert.ok(!/Ada|Bola/.test(JSON.stringify(seen.slices))); // no names in Pinecone
   assert.match(seen.lessons[0], /\[0\] \w+, from the tester: /);
+  // Every file names the planner's lesson, also when it was planned after "Who to see first" was written.
+  const newestFirst = () => seen.boxTexts.filter((t) => t.includes('Who to see first.txt')).at(-1)!;
+  for (let i = 0; i < 40 && !newestFirst().includes('What a counter really holds'); i++) await new Promise((r) => setTimeout(r, 250));
+  assert.match(newestFirst(), /One lesson would help 2 students: What a counter really holds/);
   assert.equal((await fetch(`${DESK}/say/lesson.mp3`)).headers.get('content-type'), 'audio/mpeg');
   assert.equal((await fetch(`${DESK}/say/first.mp3`)).status, 200);
   const planned = seen.lessons.length;

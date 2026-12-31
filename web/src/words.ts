@@ -22,6 +22,12 @@ export function breakIn(all: Submission[], id: string): { s: Submission; f: Find
   for (const s of all) { const f = s.findings.find((x) => x.id === id); if (f) return { s, f }; }
   return undefined;
 }
+/** The problem of another student that is really like this one. Pinecone always names a closest one, even when nothing is close, so in the class it counts only if each is the closest to the other, or if both were given the same mistake. Nobody in the class is compared with a visitor, so a visitor sees the closest one. */
+export function likeIt(all: Submission[], s: Submission, f?: Finding): { s: Submission; f: Finding } | undefined {
+  const x = f?.alike ? breakIn(all, f.alike) : undefined;
+  const same = !!f?.mistake && f.mistake.toLowerCase() === x?.f.mistake?.toLowerCase();
+  return x && (s.guest || x.f.alike === f!.id || same) ? x : undefined;
+}
 export const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 /** One step, as short as a key on a keyboard. */
 export function stepWord(s: Step): string {
