@@ -11,11 +11,12 @@ import { latest as newestOnGitHub, readLink } from './github.js';
 import { answer, isOn, lookInBox, toExplain } from './handin.js';
 import { lastDay, looked, pageUsed } from './looks.js';
 import { boxView, lookAtBox } from './box-view.js';
+import * as lesson from './lesson.js';
 import { mark } from './mark.js';
 import * as register from './register.js';
 import { recheck } from './recheck.js';
 import * as box from './box.js';
-import { inWords, report } from './teacher.js';
+import { aloud as reportAloud, inWords, report } from './teacher.js';
 import { replay } from './replay.js';
 import { cleanLab } from './reset.js';
 import { all, load, note, readClip, save, slug, stage } from './store.js';
@@ -103,6 +104,12 @@ async function readRegister(): Promise<boolean> {
   for (const id of changed) { const s = load(id); if (s?.box && s.state === 'done') await answer(s); }
   return changed.length > 0;
 }
+/** The planner's turn: the next lesson, when the class has changed. */
+async function planLesson(): Promise<void> {
+  if (!lesson.planning() || !isOn()) return;
+  await lesson.plan(all().map(withTalks)).catch((e: Error) => console.log(`   No lesson was planned: ${e.message}`));
+  await lesson.leave(TEACHER, box.leaveLesson).catch((e: Error) => console.log(`   Could not save the lesson in Box: ${e.message}`));
+}
 /** "Who to see first", and the register, in the teacher's Box. */
 async function tellTeacher(withRegister = false): Promise<void> {
   if (withRegister) await readRegister();
@@ -115,6 +122,7 @@ async function watch(): Promise<void> {
   if (isOn() && await readRegister()) await tellTeacher();
   // Nobody has asked this student to explain anything yet: put the question in their note.
   if (isOn()) for (const s of all()) { const ask = s.state === 'done' && !s.box?.asked && toExplain(s); if (ask) await answer(s); }
+  await planLesson();
   if (isOn()) await lookAtBox().catch((e: Error) => console.log(`   Could not show what is in Box: ${e.message}`));
   for (const s of all()) {
     if (s.guest || s.state !== 'done' || !s.findings.some((f) => f.status !== 'fixed')) continue;
@@ -278,11 +286,14 @@ createServer(async (req, res) => {
     if (at === '/api/drill') return void json(res, 200, lastDrill() ?? null);
     if (at === '/api/box') return void json(res, 200, { on: isOn(), talk: await canTalk() });
     if (at === '/api/report') return void json(res, 200, teacherReport());
+    if (at === '/api/lesson') return void json(res, 200, lesson.lastLesson() ?? null);
     if (at === '/api/box-view') { const v = boxView(); return void json(res, 200, v ? { ...v, register: register.rows(all().map(withTalks), {}).problems.map((r) => r.slice(0, 5)) } : null); }
     if (at === '/api/class') return void json(res, 200, sharedMistakes(all().map(withTalks)));
     const s = load(at.match(/^\/(?:api\/submissions|clips|say)\/([\w-]+)/)?.[1] ?? '');
     if (s && at === `/api/submissions/${s.id}/link`) return void (whoIs(String(req.headers['x-teacher-code'] ?? '')) === 'teacher' ? json(res, 200, { key: studentKey(s.id) }) : json(res, 403, { error: 'Only the teacher can copy this link.' }));
     if (at.startsWith('/said/')) { const sound = said(at.slice(6)); return void (sound ? send(req, res, at, sound) : json(res, 404, { error: 'Not found' })); }
+    if (at === '/say/first.mp3') return void send(req, res, at, await speak(reportAloud(teacherReport())));
+    if (at === '/say/lesson.mp3') { const l = lesson.lastLesson(); return void (l ? send(req, res, at, await speak(lesson.lessonAloud(l))) : json(res, 404, { error: 'Not found' })); }
     if (at.startsWith('/say/')) {
       const [, id, what] = at.match(/^\/say\/[\w-]+\/([\w-]+)\/(question|problem)\.mp3$/) ?? [];
       const f = s?.findings.find((x) => x.id === id);

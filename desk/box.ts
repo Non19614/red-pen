@@ -51,6 +51,7 @@ export async function keepInRoot(name: string, data: Uint8Array): Promise<string
   await leaveNote(await root(), name, data, (await inRoot(name))?.id);
   return createHash('sha1').update(data).digest('hex');
 }
+export const leaveLesson = async (text: string): Promise<string> => leaveNote(await root(), 'Next lesson.txt', text);
 export const studentFolders = async (): Promise<{ id: string; name: string }[]> => (await items(await root())).filter((e) => e.type === 'folder' && e.name !== ASKED).map(({ id, name }) => ({ id, name }));
 export const zips = async (id: string): Promise<Item[]> => (await items(id)).filter((e) => e.type === 'file' && /\.zip$/i.test(e.name) && /^[0-9a-f]{40}$/.test(e.sha1)).map((e) => ({ id: e.id, name: e.name, sha: e.sha1, at: e.modified_at }));
 export async function fetchFile(id: string): Promise<Uint8Array> {

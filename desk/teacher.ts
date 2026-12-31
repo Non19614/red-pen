@@ -89,6 +89,10 @@ function deeds(s: Submission): Deed[] {
 const HOW = { explained: 'and they explained it', partly: 'and they explained part of it', 'not yet': 'and they could not explain it yet' } as const;
 /** One line for each question a student answered. */
 const listened = (s: Submission): Deed[] => s.findings.flatMap((f) => (f.talk ? [{ at: f.talk.at, id: `${s.id}/${f.id}`, student: s.student, text: `${f.talk.turns.every((t) => t.typed) ? 'Read' : 'Listened to'} ${s.student}’s answer about their ${project(s)}: “${f.talk.turns[0].ask.replace(/`/g, '')}”, ${HOW[f.talk.level]}.` }] : []));
+/** The same thing for the ear: short, and only what the teacher needs before a class. */
+export function aloud(r: Report): string {
+  return [`Hello ${r.teacher}.`, r.start ? `Start with ${r.start.student}. ${r.start.why.join(' ')}` : 'Nobody needs you right now.', r.lesson ? `One lesson would help ${r.lesson.students.length} students: ${r.lesson.mistake}.` : '', r.canWait.length ? `${r.canWait.join(', ')} can wait.` : '', r.did[0] ? `The last thing I did: ${r.did[0].text}` : ''].filter(Boolean).join(' ');
+}
 /** The same thing in words, for a file in the teacher's Box. */
 export function inWords(r: Report): string {
   const lines = [`Hello ${r.teacher},`, ''];

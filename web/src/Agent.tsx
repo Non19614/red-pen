@@ -63,17 +63,17 @@ export function Listens({ r, all }: { r: Report; all: Submission[] }) {
 /** The teacher's Box, as it is now. A visitor can't open that folder, so its newest files are shown here. */
 export function Files({ all }: { all: Submission[] }) {
   const [box, setBox] = useState<InBox | null>(null);
-  const [open, setOpen] = useState<'first' | 'register' | 'note'>('first');
+  const [open, setOpen] = useState<'first' | 'register' | 'lesson' | 'note'>('first');
   useEffect(() => { inBox().then(setBox, () => 0); }, [all.length]);
   if (!box?.first) return null;
   const sheet = box.register.map((r) => r.filter((_, j) => box.register.slice(1).some((x) => x[j]))); // no empty columns
-  const tabs = [['first', 'Who to see first'], ['register', 'Class register'], ...(box.note ? [['note', `Note for ${box.note.student}`]] : [])] as [typeof open, string][];
+  const tabs = [['first', 'Who to see first'], ['register', 'Class register'], ...(box.lesson ? [['lesson', 'Next lesson']] : []), ...(box.note ? [['note', `Note for ${box.note.student}`]] : [])] as [typeof open, string][];
   return (
     <section class="tries cheat in-box">
       <div class="cheat-words">
         <h2>I work out of <Underline seed={12}>your Box.</Underline></h2>
         <div>
-          <p>Your assignments are there{box.asked.length ? `, such as “${box.asked[0]}”` : ''}, and each student has a folder with their clips. I read the assignment before I look at a project, and I leave these three files when I’m done.</p>
+          <p>Your assignments are there{box.asked.length ? `, such as “${box.asked[0]}”` : ''}, and each student has a folder with their clips. I read the assignment before I look at a project, and I leave these files when I’m done.</p>
           <p>If you correct me in the class register, I change what I told the student.</p>
           <p class="soft">{open === 'register' ? 'The same lines are in the spreadsheet in Box, with room for your words.' : `Read from Box on ${when(box.at)}`}</p>
         </div>
@@ -82,7 +82,7 @@ export function Files({ all }: { all: Submission[] }) {
       <div class="paper" tabIndex={0} role="region" aria-label={tabs.find(([k]) => k === open)?.[1]}>
         {open === 'register'
           ? <table><thead><tr>{sheet[0].map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{sheet.slice(1).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>
-          : <pre>{open === 'note' ? box.note!.text : box.first}</pre>}
+          : <pre>{open === 'note' ? box.note!.text : open === 'lesson' ? box.lesson : box.first}</pre>}
       </div>
     </section>
   );

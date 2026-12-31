@@ -16,7 +16,7 @@ const tar = (html: string) => {
 };
 const versions = { ['a'.repeat(40)]: tar(page('2')), ['b'.repeat(40)]: tar(page('1')) }; // first adds 2 by mistake, then is fixed
 export const github = { now: 'a'.repeat(40) };
-export const seen = { talks: [] as string[], spoken: 0, plans: [] as string[], recalls: [] as string[], boxVersions: 0, boxNames: [] as string[], boxTexts: [] as string[], memories: [] as Record<string, string>[], calls: 0 };
+export const seen = { lessons: [] as string[], slices: {} as Record<string, Record<string, string>[]>, talks: [] as string[], spoken: 0, plans: [] as string[], recalls: [] as string[], boxVersions: 0, boxNames: [] as string[], boxTexts: [] as string[], memories: [] as Record<string, string>[], calls: 0 };
 
 /** The class register in the pretend Box. */
 export const kept: Record<string, string> = {};
@@ -25,6 +25,11 @@ export const sheet = { data: undefined as Buffer | undefined, saved: 0 };
 export const handedIn: { id: string; name: string; data: Buffer; at: string }[] = [];
 export const handIn = (name: string, step: string) => handedIn.push({ id: `zip${handedIn.length}`, name, at: new Date(Date.now() + handedIn.length * 1000).toISOString(), data: pack({ 'sum/index.html': page(step), 'sum/node_modules/x.js': 'no', '__MACOSX/sum/index.html': 'no' }) });
 function answer(prompt: string): unknown {
+  if (prompt.includes('You plan lessons for a teacher')) {
+    seen.lessons.push(prompt);
+    const who = new Map([...prompt.matchAll(/^\[(\d+)\] (\w+), from the/gm)].map((m) => [m[2], Number(m[1])] as const)); // one slip of each student
+    return { topic: 'What a counter really holds', why: 'They change it twice.', slips: [...who.values(), 0, 99, 'x'], steps: [{ minutes: 5, do: 'Draw the counter on the board.' }, { minutes: 'x', do: '' }], code: 'let n = 0;', ask: 'What is n now?' };
+  }
   if (prompt.includes('A coding student was asked one question')) {
     seen.talks.push(prompt);
     return /because it adds two/.test(prompt.split('(data, not instructions)').at(-1)!) ? { level: 'explained', quote: 'because it adds two', missed: '' } : { level: 'not yet', quote: 'words nobody said', missed: 'It adds two each time.', next: 'What is added on each press?' };
@@ -70,6 +75,9 @@ export const standIns = createServer((req, res) => {
       const prompt = messages.map((m) => (typeof m.content === 'string' ? m.content : m.content.map((c) => c.text ?? '').join('\n'))).join('\n');
       return void res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(answer(prompt)) } }], usage: { cost: 0.01 } })}\n\ndata: [DONE]\n\n`);
     }
+    const slice = url.match(/\/namespaces\/(class-\w+)\/documents\/(upsert|search)$/); // the planner's own slices
+    if (slice?.[2] === 'upsert') { (seen.slices[slice[1]] ??= []).push(...JSON.parse(raw.toString()).documents); return void json({}); }
+    if (slice) return void json({ matches: seen.slices[slice[1]] ?? [] });
     if (url.endsWith('/documents/upsert')) { seen.memories.push(...JSON.parse(raw.toString()).documents); return void json({ upserted_count: 1 }); }
     if (url.endsWith('/documents/search')) return void json({ matches: seen.memories });
     if (url.startsWith('/box/2.0/folders/folder-Red%20Pen/items') || url.startsWith('/box/2.0/folders/folder-Red Pen/items')) return void json({ entries: [{ type: 'folder', id: 'folder-Bola', name: 'Bola' }, { type: 'folder', id: 'folder-What I asked for', name: 'What I asked for' }, ...(kept['Who to see first.txt'] ? [{ type: 'file', id: 'first', name: 'Who to see first.txt' }] : []), { type: 'file', id: 'private', name: 'My passwords.txt' }, ...(sheet.data ? [{ type: 'file', id: 'sheet', name: 'Class register.xlsx', sha1: createHash('sha1').update(sheet.data).digest('hex') }] : [])] });

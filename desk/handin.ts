@@ -22,11 +22,9 @@ export function projectOf(name: string): string {
   for (let was = ''; was !== t;) { was = t; t = t.replace(/(?:-?\(\d+\)|-v?\d+|-(?:new|newest|final|fixed|fix|copy|main|master))$/, '').replace(/-+$/, ''); }
   return t.replace(/[()]/g, '').slice(0, 60) || 'project';
 }
-const days: number[] = [];
-function room(): boolean {
-  while (days[0] < Date.now() - 86_400_000) days.shift();
-  return days.length < A_DAY;
-}
+const TAKEN = path.join(DATA, 'hand-ins.json'); // kept on disk, so a restart does not start the day again
+const today = (): number[] => (existsSync(TAKEN) ? (JSON.parse(readFileSync(TAKEN, 'utf8')) as number[]) : []).filter((t) => t > Date.now() - 86_400_000);
+const room = (): boolean => today().length < A_DAY;
 type Refused = Record<string, string>;
 const refused = (): Refused => (existsSync(REFUSED) ? JSON.parse(readFileSync(REFUSED, 'utf8')) : {});
 
@@ -58,7 +56,7 @@ export async function lookInBox(only?: string): Promise<Submission[]> {
       save(s);
       writeFileSync(zipFile(s.id, z.sha), zip);
       note(s, old ? 'A new zip came in through Box' : 'Came in through Box');
-      days.push(Date.now());
+      writeFileSync(TAKEN, JSON.stringify([...today(), Date.now()]));
       found.push(s);
     }
   }

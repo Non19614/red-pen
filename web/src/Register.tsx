@@ -8,16 +8,17 @@ import { Asked, met } from './Asked.js';
 import { Curl, Mark, Rule, Underline } from './Pen.js';
 import { Problem } from './Problem.js';
 import { Spinner, doing } from './Progress.js';
+import { Aloud, NextLesson } from './Lesson.js';
 import { go } from './route.js';
 import { breakIn, plural, projectName, stateOf, toFix, working } from './words.js';
 
 const SAYS = { broken: 'still broken', fixed: 'fixed', unsure: 'not sure' } as const;
 
-export function Register({ all, shared, report, open, refresh, again }: { all: Submission[]; shared: Shared[]; report: Report; open: string[]; refresh: () => void; again: (id: string) => void }) {
+export function Register({ all, shared, report, talk, open, refresh, again }: { talk: boolean; all: Submission[]; shared: Shared[]; report: Report; open: string[]; refresh: () => void; again: (id: string) => void }) {
   const together = shared.filter((m) => m.students.length > 1);
   return (
     <>
-      <Opening all={all} report={report} quiet={open.length > 0} />
+      <Opening all={all} report={report} talk={talk} quiet={open.length > 0} />
       <section class="class" aria-label="Class">
         <Rule seed={2} />
         {all.map((s, i) => <Student key={s.id} all={all} n={all.length - i} s={s} open={open[0] === s.id ? open[1] : undefined} refresh={refresh} again={again} />)}
@@ -29,6 +30,7 @@ export function Register({ all, shared, report, open, refresh, again }: { all: S
           <ul>{together.map((m) => <li key={m.mistake}><strong>{m.mistake}</strong><span>{plural(m.students.length, 'student')}: {m.students.join(', ')}</span></li>)}</ul>
         </section>
       )}
+      <NextLesson talk={talk} />
     </>
   );
 }
@@ -42,7 +44,7 @@ function showFirst(all: Submission[], r: Report): { s: Submission; f: Finding; c
   return s && f && clip ? { s, f, clip } : undefined;
 }
 
-function Opening({ all, report: r, quiet }: { all: Submission[]; report: Report; quiet: boolean }) {
+function Opening({ all, report: r, talk, quiet }: { all: Submission[]; report: Report; talk: boolean; quiet: boolean }) {
   const first = showFirst(all, r);
   const video = useRef<HTMLVideoElement>(null);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,6 +58,7 @@ function Opening({ all, report: r, quiet }: { all: Submission[]; report: Report;
         <div>
           <p>Red Pen is {r.teacher}’s own agent for teaching code. It uses each student’s project like a real person until it breaks, films it, and says who needs help first.</p>
           {r.start && <div class="because"><h2>Why {r.start.student}?</h2><ul>{r.start.why.map((w) => <li key={w}>{w}</li>)}</ul></div>}
+          {talk && r.start && <Aloud src="/say/first.mp3">Read this to me</Aloud>}
           <p class="hint"><Curl up={!all.length} />{all.length ? 'Press a mark to watch it happen' : 'Add a name and a GitHub link above'}</p>
         </div>
       </div>

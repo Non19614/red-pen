@@ -62,4 +62,6 @@ export type Submission = {
 export type Attempt = { what: string; result: 'stopped' | 'got in' | 'not sure'; detail: string };
 export type Drill = { state: 'waiting' | 'running' | 'done' | 'failed'; at: string; now?: string; why?: string; attempts: Attempt[] };
 /** What is in the teacher's Box, for the page. */
-export type BoxView = { at: string; /** the files at the top */ files: string[]; /** the students' folders */ folders: string[]; asked: string[]; first?: string; note?: { student: string; text: string } };
+export type BoxView = { at: string; /** the files at the top */ files: string[]; /** the students' folders */ folders: string[]; asked: string[]; first?: string; lesson?: string; note?: { student: string; text: string } };
+/** The next lesson for the class, planned from what the tester and the listener left in the shared memory. */
+export type Lesson = { at: string; topic: string; why: string; students: string[]; slips: string[]; steps: { minutes: number; do: string }[]; code: string; ask: string; /** how many slips it read, how many of those came from the listener, and how many searches it made */ read: number; listener: number; searches: number; usd: number };

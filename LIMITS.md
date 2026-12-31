@@ -26,6 +26,8 @@
 
 **A student gets their question by themselves only through Box.** One question for each version they hand in, until they answer one. For students on GitHub, the teacher copies the link. Anybody who has the link can answer as that student.
 
+**The lesson is a suggestion.** The planner is AI, and it can group problems that only look alike. The students it names always come from real open problems. It plans again only when the class has changed, at most 3 times a day, for about 2 cents each. The three agents take turns: they do not work at the same time.
+
 **The class register is read every 5 minutes, not at once.** If I change it at the same moment as Red Pen, one of the two versions wins, so I close it when I'm done. If the file can't be read any more, Red Pen leaves it alone and stops updating it. Anybody I share that file with can write in it.
 
 **A spoken answer is a hint, not proof.** AI decides if the idea is right, and it can be wrong both ways. A student could read out somebody else's words. It never says who wrote the code, and it gives no grade. The test used computer voices and 11 answers, and I spoke 3 more myself. A strong accent, a noisy room or a quiet microphone may give wrong words, so the page shows what it heard. It asks in English only. Red Pen doesn't save the recording. Deepgram receives it, and is asked not to train on it.

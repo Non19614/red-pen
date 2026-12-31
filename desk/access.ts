@@ -23,12 +23,12 @@ const same = (given: string, code: string) => {
 };
 export type Who = 'teacher' | 'judge';
 export function whoIs(given: string): Who | undefined {
-  if (!TEACHER || same(given, TEACHER)) return 'teacher';
+  if (same(given, TEACHER)) return 'teacher'; // with no code set, nobody is the teacher
   return same(given, JUDGE) ? 'judge' : undefined;
 }
 /** The secret part of a student's own link. It opens the questions about one project and nothing else. */
 export const studentKey = (id: string): string => createHmac('sha256', TEACHER || 'no teacher code').update(`talk ${id}`).digest('hex').slice(0, 24);
-export const isStudent = (id: string, given: string): boolean => same(given, studentKey(id));
+export const isStudent = (id: string, given: string): boolean => TEACHER !== '' && same(given, studentKey(id));
 /** The dearest project so far cost 33 cents. With less than this, a project could stop halfway, so it is not started. */
 const A_PROJECT = Number(process.env.A_PROJECT_USD ?? 0.35);
 export const enoughFor = (usd: number): number => Math.max(0, Math.floor((usd + 1e-9) / A_PROJECT));

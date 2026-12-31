@@ -8,6 +8,7 @@ import type { BoxView } from './types.js';
 
 const BOOK = path.join(DATA, 'box-view.json');
 const FIRST = 'Who to see first.txt';
+const LESSON = 'Next lesson.txt';
 export const boxView = (): BoxView | undefined => (existsSync(BOOK) ? JSON.parse(readFileSync(BOOK, 'utf8')) : undefined);
 /** A student's link opens their own question, so it is never shown to others. */
 export const hideLinks = (t: string): string => t.replace(/https?:\/\/\S+/g, '(their own link)');
@@ -22,10 +23,11 @@ export async function lookAtBox(): Promise<void> {
   const view: BoxView = {
     at: new Date().toISOString(),
     // Only what belongs to Red Pen and the students on the page. Anything else in the folder is not for the public.
-    files: files.map((f) => f.name).filter((n) => n === FIRST || n === NAME),
+    files: files.map((f) => f.name).filter((n) => n === FIRST || n === NAME || n === LESSON),
     folders: folders.filter((n) => own.some((x) => x.student === n)),
     asked: (await box.briefs()).map((b) => b.name).filter((n) => !/^check /i.test(n)),
     first: first && hideLinks(first),
+    lesson: await words(files.find((f) => f.name === LESSON)?.id).catch(() => undefined),
     note: s && text ? { student: s.student, text: hideLinks(text) } : undefined,
   };
   mkdirSync(DATA, { recursive: true });

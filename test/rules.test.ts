@@ -35,6 +35,7 @@ const { stopAt } = await import('../desk/budget.js');
 const { briefFor, follow, pick, settle } = await import('../desk/brief.js');
 const { wordsIn } = await import('../desk/words.js');
 const looks = await import('../desk/looks.js');
+const lesson = await import('../desk/lesson.js');
 const register = await import('../desk/register.js');
 const { keepSays } = await import('../desk/says.js');
 const { writeSheets, readSheets } = await import('../desk/sheet.js');
@@ -453,5 +454,45 @@ describe('what Red Pen did, on the page', () => {
     const no = at(1, 'Teacher says: \u201cOne press shows 2\u201d is not a problem');
     assert.match(report([s([no, at(2, 'Teacher adds to the note: Read it again')])], 'Tola').did.map((d) => d.text).join(' | '), /^Put your own words in Ada\u2019s note\. \| You said that \u201cOne press shows 2\u201d is not a problem for Ada/);
     assert.deepEqual(report([s([no, at(2, 'Teacher adds to the note: x'), at(3, 'Teacher says: \u201cOne press shows 2\u201d is a problem after all'), at(4, 'Teacher took their words out of the note')])], 'Tola').did, []);
+  });
+});
+
+describe('the planner', () => {
+  const list = [work({ id: 'a', student: 'Ada', repo: 'ada/sum', findings: [finding({ id: 'f1' })] }), work({ id: 'b', student: 'Bola', repo: 'bola/sum', findings: [finding({ id: 'f2', talk: { at: '', tries: 1, level: 'partly', turns: [{ ask: 'Why?', said: 'x', level: 'partly', quote: '', missed: 'The second press.' }] } })] }), work({ id: 'c', student: 'Chi', findings: [finding({ id: 'f3', status: 'fixed' }), finding({ id: 'f4', notAProblem: true })] })];
+  test('reads what is open, from the tester and from the listener', () => {
+    assert.deepEqual(lesson.slips(list).map((s) => [s.id, s.from]), [['f1', 'tester'], ['f2', 'tester'], ['f2-said', 'listener']]);
+    assert.ok(!lesson.slips(list).some((s) => /Ada|Bola/.test(s.idea)));
+  });
+  test('an answer that is no use is paid for once, not every five minutes', async () => {
+    let calls = 0;
+    reply = (url, init) => {
+      if (url.endsWith('/models')) return json({ data: [] });
+      if (url.includes('/chat/completions')) { calls++; return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: '{"topic":""}' } }], usage: { cost: 0.01 } })}\n\n`); }
+      return json({ matches: [{ _id: 'f1' }, { _id: 'f2' }] });
+    };
+    await assert.rejects(lesson.plan(list), /no lesson/);
+    assert.equal(await lesson.plan(list), undefined);
+    assert.equal(calls, 1);
+  });
+  test('the teacher never reads about slips, and the file in Box follows', async () => {
+    writeFileSync(path.join(DIR, 'data', 'lesson.json'), JSON.stringify({ print: 'x', lesson: { topic: 'T', why: 'They forget the stage. This rests on tester slips only.', students: ['Ada', 'Bola'], steps: [], code: '', ask: 'Q', read: 2 } }));
+    assert.equal(lesson.lastLesson()?.why, 'They forget the stage.');
+    const saved: string[] = [];
+    for (let i = 0; i < 2; i++) await lesson.leave('Tola', async (t) => saved.push(t));
+    assert.equal(saved.length, 1);
+    assert.ok(!/slip/i.test(saved[0]));
+  });
+  test('takes the students from the slips, and refuses a lesson for one student', () => {
+    const all = lesson.slips(list);
+    const answer = { topic: 'T', why: 'W', steps: [{ minutes: 5, do: 'Draw it' }], ask: 'Q' };
+    assert.deepEqual(lesson.check({ ...answer, slips: [0, 2, 9], students: ['Zoe'] }, all, new Map(), 0).students, ['Ada', 'Bola']);
+    assert.throws(() => lesson.check({ ...answer, slips: [1, 2] }, all, new Map(), 0), /no lesson for two students/);
+  });
+});
+describe('doors that must stay shut', () => {
+  test('with no teacher code set, nobody is the teacher', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const out = execFileSync(process.execPath, ['--import', 'tsx', '-e', "import('./access.ts').then((a)=>console.log(JSON.stringify([a.whoIs('')??null,a.whoIs('x')??null,a.isStudent('s',a.studentKey('s'))])))"], { cwd: new URL('../desk', import.meta.url), env: { ...process.env, TEACHER_CODE: '', JUDGE_CODE: '' } });
+    assert.deepEqual(JSON.parse(out.toString()), [null, null, false]);
   });
 });

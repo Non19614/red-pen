@@ -34,7 +34,7 @@ before(async () => {
   await new Promise<void>((r) => standIns.listen(0, '127.0.0.1', r));
   const fake = `http://127.0.0.1:${(standIns.address() as AddressInfo).port}`;
   const dir = mkdtempSync(path.join(tmpdir(), 'desk-'));
-  env = { ...process.env, PORT: String(PORT), DATA_DIR: dir, SPENT_FILE: path.join(dir, 'spent.txt'), LAB_URL: process.env.LAB_URL ?? 'http://127.0.0.1:8080', AI_BASE: `${fake}/ai`, PINECONE_BASE: `${fake}/pinecone`, BOX_BASE: `${fake}/box`, DEEPGRAM_BASE: `${fake}/deepgram`, VISITOR_EACH: '2', PAGE_URL: 'https://red.pen', GITHUB_URL: fake, CODELOAD_URL: fake, TEACHER_CODE: 'test-code', HAND_IN: 'on', TEACHER_NAME: 'Tola', JUDGE_CODE: 'judge-code', JUDGE_PROJECTS: '1', WATCH_MINUTES: '0.05' };
+  env = { ...process.env, PORT: String(PORT), DATA_DIR: dir, SPENT_FILE: path.join(dir, 'spent.txt'), LAB_URL: process.env.LAB_URL ?? 'http://127.0.0.1:8080', AI_BASE: `${fake}/ai`, PINECONE_BASE: `${fake}/pinecone`, BOX_BASE: `${fake}/box`, DEEPGRAM_BASE: `${fake}/deepgram`, VISITOR_EACH: '2', PAGE_URL: 'https://red.pen', GITHUB_URL: fake, CODELOAD_URL: fake, TEACHER_CODE: 'test-code', HAND_IN: 'on', LESSONS: 'on', TEACHER_NAME: 'Tola', JUDGE_CODE: 'judge-code', JUDGE_PROJECTS: '1', WATCH_MINUTES: '0.05' };
   desk = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
     cwd: path.join(import.meta.dirname, '../desk'), stdio: 'inherit',
     env,
@@ -239,6 +239,19 @@ test('a zip put in Box is marked, answered with a note, and a second zip turns t
   sheet.data = writeSheets([{ name: 'Mine', widths: [9], rows: readSheets(sheet.data!)[0].map((r) => (r[7]?.includes('/') && r[7] !== ref ? [...r.slice(0, 6), 'hello', r[7]] : r)) }]); // another line is changed in the file
   await new Promise((r) => setTimeout(r, 4000));
   assert.equal(line()?.[6], 'From the page.');
+  // The planner read what the others left in the shared memory, and its lesson names only students who have that problem. It is not planned again for the same class.
+  type L = { topic: string; students: string[]; steps: unknown[]; read: number; searches: number };
+  for (let i = 0; i < 40 && !(await get<L | null>('/api/lesson')); i++) await new Promise((r) => setTimeout(r, 250));
+  const l = await get<L>('/api/lesson');
+  assert.deepEqual([l.topic, l.steps.length, l.read === l.searches], ['What a counter really holds', 1, true]);
+  assert.ok(l.students.length >= 2 && l.students.every((n) => ['Ada', 'Bola'].includes(n)));
+  assert.ok(!/Ada|Bola/.test(JSON.stringify(seen.slices))); // no names in Pinecone
+  assert.match(seen.lessons[0], /\[0\] \w+, from the tester: /);
+  assert.equal((await fetch(`${DESK}/say/lesson.mp3`)).headers.get('content-type'), 'audio/mpeg');
+  assert.equal((await fetch(`${DESK}/say/first.mp3`)).status, 200);
+  const planned = seen.lessons.length;
+  await new Promise((r) => setTimeout(r, 3500));
+  assert.equal(seen.lessons.length, planned);
   // The page shows what is in Box, without the student's own link and without anything else that is in the folder.
   type View = { files: string[]; folders: string[]; first: string; note: { student: string; text: string }; register: string[][] };
   const shown = () => get<View>('/api/box-view');
