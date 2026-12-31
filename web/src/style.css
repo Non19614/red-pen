@@ -254,6 +254,16 @@ dialog form { display: grid; gap: 18px; }
 dialog h2 { font-size: 28px; line-height: 1.1; text-wrap: balance; }
 dialog .field { display: grid; gap: 4px; }
 
+/* What is in Box */
+.tabs { margin-bottom: 16px; }
+.tabs .key[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+.paper { max-height: 440px; overflow: auto; padding: 26px 30px; border-radius: var(--corner, 14px); background: var(--white); box-shadow: inset 0 0 0 1px var(--hair); }
+.paper pre { margin: 0; font: 400 16px/1.6 var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; }
+.paper table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 15px; line-height: 1.45; }
+.paper th { position: sticky; top: -26px; background: var(--white); text-align: left; }
+.paper th, .paper td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.paper td:first-child { white-space: nowrap; font-weight: 600; }
+
 /* The teacher's own word */
 .your-word { width: 100%; }
 .your-word form { display: grid; justify-items: start; gap: 12px; padding: 6px 0 12px; }

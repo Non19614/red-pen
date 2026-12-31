@@ -17,8 +17,9 @@ Open the [live page](https://red-pen-desk-caope.sprites.app). No sign-in, and no
 1. **Watch it break again.** Open a problem and press **Do these clicks again now**. A real computer repeats the clicks while you wait.
 2. **Answer out loud.** Press **Try answering it** and explain a student's code with your voice. Try a wrong answer first.
 3. **See it check my assignment.** On Student 8, press **You asked: 3 of 7 work**.
-4. **See it remember.** On Student 5, press **Learned from Student 2**.
-5. **Let a cheat try.** At the bottom, a cheating project really tries to get out of the lab.
+4. **See the teacher's Box.** Further down, **I work out of your Box** shows the files Red Pen leaves there.
+5. **See it remember.** On Student 5, press **Learned from Student 2**.
+6. **Let a cheat try.** At the bottom, a cheating project really tries to get out of the lab.
 
 To mark a project of your own, use the code in my submission. It marks up to 2 for each of you, while there is AI credit.
 

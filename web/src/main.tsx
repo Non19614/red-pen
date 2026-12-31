@@ -5,7 +5,7 @@ import type { Report } from '../../desk/teacher.js';
 import type { Drill, Submission } from '../../desk/types.js';
 import { NotAllowed, addWork, checkCode, getClass, type Code, markAgain, teacherCode } from './api.js';
 import { Nib, Play } from './Pen.js';
-import { Listens, Remembers } from './Agent.js';
+import { Files, Listens, Remembers } from './Agent.js';
 import { Cheat } from './Cheat.js';
 import { HandIn } from './HandIn.js';
 import { Register } from './Register.js';
@@ -63,11 +63,13 @@ function App() {
           : watched ? <Watch s={watched} ahead={data.all.filter((s) => s.id !== watched.id && (s.state === 'marking' || (s.state === 'waiting' && s.addedAt < watched.addedAt))).length} />
           : <Register all={data.all} shared={data.shared} report={data.report} open={route} refresh={refresh} again={(id) => asTeacher(() => markAgain(id))} />}
         {home && <Listens r={data.report} all={data.all} />}
+        {home && data.box && <Files all={data.all} />}
         {home && <Remembers r={data.report} all={data.all} />}
         {home && data?.box && <HandIn refresh={refresh} />}
         {home && <Cheat d={data.drill} refresh={refresh} />}
       </main>
       <footer class="places">
+        <p><strong>The code</strong> and what I measured are on <a href="https://github.com/Non19614/red-pen" target="_blank" rel="noreferrer">GitHub</a>.</p>
         <p><strong>The desk</strong> holds the keys. It never runs student code.</p>
         <p><strong>The lab</strong> runs student code. It has no keys and is wiped each time.</p>
         <p><strong>The projects</strong> are public beginner projects from GitHub, some in an older version. Their authors may have improved them since. Student 7’s second version is not the author’s: it was changed to test handing in through Box.</p>

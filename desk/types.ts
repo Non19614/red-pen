@@ -61,3 +61,5 @@ export type Submission = {
 /** What the cheating project tried, and how it went. */
 export type Attempt = { what: string; result: 'stopped' | 'got in' | 'not sure'; detail: string };
 export type Drill = { state: 'waiting' | 'running' | 'done' | 'failed'; at: string; now?: string; why?: string; attempts: Attempt[] };
+/** What is in the teacher's Box, for the page. */
+export type BoxView = { at: string; /** the files at the top */ files: string[]; /** the students' folders */ folders: string[]; asked: string[]; first?: string; note?: { student: string; text: string } };

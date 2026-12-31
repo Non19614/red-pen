@@ -10,6 +10,7 @@ import { drill, lastDrill, saveDrill } from './drill.js';
 import { latest as newestOnGitHub, readLink } from './github.js';
 import { answer, isOn, lookInBox, toExplain } from './handin.js';
 import { lastDay, looked, pageUsed } from './looks.js';
+import { boxView, lookAtBox } from './box-view.js';
 import { mark } from './mark.js';
 import * as register from './register.js';
 import { recheck } from './recheck.js';
@@ -105,7 +106,7 @@ async function readRegister(): Promise<boolean> {
 /** "Who to see first", and the register, in the teacher's Box. */
 async function tellTeacher(withRegister = false): Promise<void> {
   if (withRegister) await readRegister();
-  await box.leaveReport(inWords(teacherReport())).then(() => undefined, (e: Error) => console.log(`   Could not save the report in Box: ${e.message}`));
+  await box.leaveReport(inWords(teacherReport())).then(() => lookAtBox(), (e: Error) => console.log(`   Could not save the report in Box: ${e.message}`));
 }
 async function watch(): Promise<void> {
   watchedAt = new Date().toISOString();
@@ -114,6 +115,7 @@ async function watch(): Promise<void> {
   if (isOn() && await readRegister()) await tellTeacher();
   // Nobody has asked this student to explain anything yet: put the question in their note.
   if (isOn()) for (const s of all()) { const ask = s.state === 'done' && !s.box?.asked && toExplain(s); if (ask) await answer(s); }
+  if (isOn()) await lookAtBox().catch((e: Error) => console.log(`   Could not show what is in Box: ${e.message}`));
   for (const s of all()) {
     if (s.guest || s.state !== 'done' || !s.findings.some((f) => f.status !== 'fixed')) continue;
     const sha = await latest(s).catch(() => s.sha);
@@ -276,6 +278,7 @@ createServer(async (req, res) => {
     if (at === '/api/drill') return void json(res, 200, lastDrill() ?? null);
     if (at === '/api/box') return void json(res, 200, { on: isOn(), talk: await canTalk() });
     if (at === '/api/report') return void json(res, 200, teacherReport());
+    if (at === '/api/box-view') { const v = boxView(); return void json(res, 200, v ? { ...v, register: register.rows(all().map(withTalks), {}).problems.map((r) => r.slice(0, 5)) } : null); }
     if (at === '/api/class') return void json(res, 200, sharedMistakes(all().map(withTalks)));
     const s = load(at.match(/^\/(?:api\/submissions|clips|say)\/([\w-]+)/)?.[1] ?? '');
     if (s && at === `/api/submissions/${s.id}/link`) return void (whoIs(String(req.headers['x-teacher-code'] ?? '')) === 'teacher' ? json(res, 200, { key: studentKey(s.id) }) : json(res, 403, { error: 'Only the teacher can copy this link.' }));

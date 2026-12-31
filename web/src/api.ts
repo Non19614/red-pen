@@ -1,6 +1,6 @@
 import type { Shared } from '../../desk/class.js';
 import type { Report } from '../../desk/teacher.js';
-import type { Drill, Reply, Submission } from '../../desk/types.js';
+import type { BoxView, Drill, Reply, Submission } from '../../desk/types.js';
 
 export class NotAllowed extends Error {}
 const KEY = 'red-pen-teacher-code';
@@ -39,6 +39,8 @@ export async function answerQuestion(id: string, finding: string, given: Blob | 
   if (!r.ok) throw new Error(a.error);
   return a;
 }
+export type InBox = BoxView & { register: string[][] };
+export const inBox = () => ask<InBox | null>('/api/box-view');
 export const startDrill = () => ask<Drill>('/api/drill', {});
 export const together = (id: string, finding: string) => ask<Submission>(`/api/submissions/${id}/together/${finding}`, {});
 export const replay = (id: string, finding: string) => ask<Submission>(`/api/submissions/${id}/replay/${finding}`, {});

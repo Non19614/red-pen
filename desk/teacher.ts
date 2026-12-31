@@ -56,13 +56,19 @@ function clearest(s: Submission): Finding | undefined {
 /** One line for each time it worked on a project, read back from its own log. */
 function deeds(s: Submission): Deed[] {
   const out: Deed[] = [];
+  const said = new Map<string, Deed>(); // the teacher's words that still stand
   let run: { at: string; text: string }[] = [];
   let came = '';
   for (const l of s.log) {
     if (/^(Came in|A new zip came in) through Box/.test(l.text)) came = l.text;
     if (l.text.startsWith('Asked the student to explain')) out.push({ at: l.at, id: s.id, student: s.student, text: `Asked ${s.student} to explain one part of their ${project(s)}, with a link in their Box folder.` });
     const mine = l.text.match(/^Teacher (says|adds to the note): ([^]*)/);
-    if (mine) out.push({ at: l.at, id: s.id, student: s.student, text: mine[1] === 'says' ? `Read your word in the class register, about ${s.student}: ${mine[2]}.` : `Read your words in the class register, and added them to ${s.student}’s note.` });
+    if (mine?.[1] === 'says') {
+      const about = mine[2].match(/“([^]*)”/)?.[1] ?? '';
+      if (/after all$/.test(mine[2])) said.delete(about);
+      else said.set(about, { at: l.at, id: s.id, student: s.student, text: `You said that “${about}” is not a problem for ${s.student}. I took it out of their note.` });
+    } else if (mine) said.set('words', { at: l.at, id: s.id, student: s.student, text: `Put your own words in ${s.student}’s note.` });
+    if (l.text === 'Teacher took their words out of the note') said.delete('words');
     if (l.text === 'Opened a clean lab') run = [];
     run.push(l);
     if (l.text !== 'Done') continue;
@@ -78,7 +84,7 @@ function deeds(s: Submission): Deed[] {
     out.push({ at: l.at, id: s.id, student: s.student, text: parts.join(' ') });
     came = '';
   }
-  return out;
+  return [...out, ...said.values()];
 }
 const HOW = { explained: 'and they explained it', partly: 'and they explained part of it', 'not yet': 'and they could not explain it yet' } as const;
 /** One line for each question a student answered. */

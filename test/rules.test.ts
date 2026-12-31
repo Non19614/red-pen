@@ -445,3 +445,13 @@ describe('the class register', () => {
     assert.deepEqual(problems.slice(1).map((r) => [r[0], r[3]]), [['Ada', 'Still broken'], ['Chi', '']]);
   });
 });
+
+describe('what Red Pen did, on the page', () => {
+  test('the teacher\u2019s words are there only while they stand', () => {
+    const at = (n: number, text: string) => ({ at: `2026-12-31T10:0${n}:00Z`, text });
+    const s = (log: { at: string; text: string }[]) => work({ student: 'Ada', log, findings: [finding({})] });
+    const no = at(1, 'Teacher says: \u201cOne press shows 2\u201d is not a problem');
+    assert.match(report([s([no, at(2, 'Teacher adds to the note: Read it again')])], 'Tola').did.map((d) => d.text).join(' | '), /^Put your own words in Ada\u2019s note\. \| You said that \u201cOne press shows 2\u201d is not a problem for Ada/);
+    assert.deepEqual(report([s([no, at(2, 'Teacher adds to the note: x'), at(3, 'Teacher says: \u201cOne press shows 2\u201d is a problem after all'), at(4, 'Teacher took their words out of the note')])], 'Tola').did, []);
+  });
+});

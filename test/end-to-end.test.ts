@@ -239,6 +239,15 @@ test('a zip put in Box is marked, answered with a note, and a second zip turns t
   sheet.data = writeSheets([{ name: 'Mine', widths: [9], rows: readSheets(sheet.data!)[0].map((r) => (r[7]?.includes('/') && r[7] !== ref ? [...r.slice(0, 6), 'hello', r[7]] : r)) }]); // another line is changed in the file
   await new Promise((r) => setTimeout(r, 4000));
   assert.equal(line()?.[6], 'From the page.');
+  // The page shows what is in Box, without the student's own link and without anything else that is in the folder.
+  type View = { files: string[]; folders: string[]; first: string; note: { student: string; text: string }; register: string[][] };
+  const shown = () => get<View>('/api/box-view');
+  for (let i = 0; i < 40 && !(await shown())?.note?.text; i++) await new Promise((r) => setTimeout(r, 250));
+  const view = await shown();
+  assert.deepEqual([view.files.sort(), view.folders, view.note.student], [['Class register.xlsx', 'Who to see first.txt'], ['Bola'], 'Bola']);
+  assert.match(view.first, /^Hello Tola,/);
+  assert.ok(view.note.text.startsWith('Hello Bola,') && !/https?:|[0-9a-f]{24}/.test(JSON.stringify(view)));
+  assert.ok(view.register.length > 2 && view.register.every((r) => r.length === 5));
   // Nothing new: the file is left alone. A file it cannot read is never written over.
   const times = sheet.saved;
   await new Promise((r) => setTimeout(r, 3500));

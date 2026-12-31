@@ -36,6 +36,11 @@ export const askedFolder = async () => folder(await need(), ASKED, await root())
 export const briefs = async (): Promise<{ id: string; name: string }[]> => (await items(await askedFolder())).filter((e) => e.type === 'file' && READS.test(e.name)).sort((a, b) => (b.modified_at ?? '').localeCompare(a.modified_at ?? '')).map(({ id, name }) => ({ id, name }));
 /** Saves the teacher's own summary at the top of the Red Pen folder. */
 export const leaveReport = async (text: string): Promise<string> => leaveNote(await root(), 'Who to see first.txt', text);
+/** What is at the top of the Red Pen folder. */
+export async function top(): Promise<{ files: { id: string; name: string }[]; folders: string[] }> {
+  const list = await items(await root());
+  return { files: list.filter((e) => e.type === 'file').map(({ id, name }) => ({ id, name })), folders: list.filter((e) => e.type === 'folder').map((e) => e.name) };
+}
 /** One file at the top of the Red Pen folder, found by its name. */
 export async function inRoot(name: string): Promise<{ id: string; sha: string } | undefined> {
   const f = (await items(await root())).find((e) => e.type === 'file' && e.name === name);
