@@ -16,6 +16,7 @@ function useMic(done: (sound: Blob) => void) {
   const [on, setOn] = useState(false);
   const [time, setTime] = useState(0);
   const [loud, setLoud] = useState(0);
+  const [quiet, setQuiet] = useState(false);
   const [why, setWhy] = useState('');
   const rec = useRef<{ stop: (keep: boolean) => void }>();
   useEffect(() => () => rec.current?.stop(false), []);
@@ -33,10 +34,14 @@ function useMic(done: (sound: Blob) => void) {
     sound.createMediaStreamSource(stream).connect(ear);
     const waves = new Uint8Array(ear.fftSize);
     const from = Date.now();
+    let heard = from; // a pause between words is not silence
     let keep = true;
     const tick = setInterval(() => {
       ear.getByteTimeDomainData(waves);
-      setLoud(Math.min(1, Math.max(...waves.map((w) => Math.abs(w - 128))) / 60));
+      const level = Math.min(1, Math.max(...waves.map((w) => Math.abs(w - 128))) / 60);
+      if (level >= 0.03) heard = Date.now();
+      setLoud(level);
+      setQuiet(Date.now() - heard > 3000);
       const s = Math.floor((Date.now() - from) / 1000);
       setTime(s);
       if (s >= MOST) stop(true);
@@ -52,10 +57,11 @@ function useMic(done: (sound: Blob) => void) {
     };
     rec.current = { stop };
     setTime(0);
+    setQuiet(false);
     r.start(1000);
     setOn(true);
   };
-  return { on, time, loud, why, start, stop: () => rec.current?.stop(true) };
+  return { on, time, loud, quiet, why, start, stop: () => rec.current?.stop(true) };
 }
 
 export function TalkPage({ s, f, mic, link, refresh }: { s: Submission; f: Finding; mic: boolean; link?: string; refresh: () => void }) {
@@ -106,7 +112,7 @@ export function TalkPage({ s, f, mic, link, refresh }: { s: Submission; f: Findi
                 : <button class="key" disabled={waiting} onClick={speak}><span class="cap">{thinking ? <Spinner /> : <Mic />}</span>{thinking ? 'Thinking about it' : 'Answer out loud'}</button>)}
               {mic && (!last || last.sound) && <button class="key small" disabled={waiting} onClick={hearQuestion}>Hear the question</button>}
             </div>
-            {m.on && <div class="hearing" role="status"><span class="loud"><i style={{ width: `${Math.round(m.loud * 100)}%` }} /></span><span>{m.time > 3 && m.loud < 0.03 ? 'I cannot hear you' : 'I am listening'}, {m.time} of {MOST} seconds</span></div>}
+            {m.on && <div class="hearing" role="status"><span class="loud"><i style={{ width: `${Math.round(m.loud * 100)}%` }} /></span><span>{m.quiet ? 'I cannot hear you' : 'I am listening'}, {m.time} of {MOST} seconds</span></div>}
             {(bad || m.why) && <p class="problem-text" role="alert">{bad || m.why}</p>}
             <details open={!mic}>
               <summary>I would rather type</summary>
