@@ -1,6 +1,7 @@
 // After every student the lab is put back to a clean copy of itself, so nothing one project leaves behind can touch the next.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { CARE, ask } from './care.js';
 import { answers, state } from './lab.js';
 
 const COMMAND = (process.env.LAB_RESET ?? '').split(' ').filter(Boolean);
@@ -17,11 +18,16 @@ async function awake(): Promise<boolean> {
 }
 
 export async function cleanLab(): Promise<boolean> {
-  if (!COMMAND.length) return false;
+  if (!CARE && !COMMAND.length) return false;
   if (!state.used) return true; // wiped after the last student, and nothing has run in it since
   for (let i = 1; ; i++) {
     await awake(); // a sleeping lab cannot be wiped
     try {
+      if (CARE) {
+        const r = await ask('wipe');
+        if (r.status !== 200) throw new Error(`the caretaker said ${r.status} ${r.text}`);
+        break;
+      }
       await promisify(execFile)(COMMAND[0], COMMAND.slice(1), { timeout: 180_000 });
       if (COLD.length) await promisify(execFile)(COLD[0], COLD.slice(1), { timeout: 60_000 });
       break;

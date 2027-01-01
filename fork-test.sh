@@ -12,6 +12,6 @@ on red-pen-desk 'cd ~/redpen/desk && npx tsx fork-test.ts delete'
 sleep 5; if f list -o "$ORG" -q | grep -qx red-pen-twin; then echo "NOTE  the copy is still there, so your Mac deletes it now"; f destroy -o "$ORG" red-pen-twin --yes; fi
 echo "== Putting everything back"
 for a in fork destroy; do f grants delete -o "$ORG" "redpen-desk-test-$a" --yes >/dev/null 2>&1 && echo "OK    permission to $a removed" || echo "NOTE  please send this to Claude: permission redpen-desk-test-$a is still there"; done
-on red-pen-desk 'cd ~/redpen && $(cat clean-lab.txt) >/dev/null && echo "OK    the lab is wiped clean"; rm -f desk/fork-test.ts'
+on red-pen-desk 'cd ~/redpen && { if [ -s caretaker.txt ]; then curl -fsS -m 280 -X POST "$(cat caretaker.txt)/wipe"; else $(cat clean-lab.txt); fi; } >/dev/null && echo "OK    the lab is wiped clean"; rm -f desk/fork-test.ts'
 f list -o "$ORG" -q
 echo; echo "Finished. Copy everything above and send it to Claude."

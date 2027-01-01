@@ -11,4 +11,5 @@ trap 'kill $lab 2>/dev/null || true; rm -rf "$work" "$note"' EXIT
 for i in $(seq 40); do curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && ok=1 && break; sleep 0.5; done
 [ "$ok" = 1 ] || { echo "The lab did not start:"; cat "$work/lab.log"; exit 1; }
 node --import ./desk/node_modules/tsx/dist/loader.mjs --test test/rules.test.ts
+node --import ./desk/node_modules/tsx/dist/loader.mjs --test test/caretaker.test.ts
 LAB_URL="http://127.0.0.1:$PORT" node --import ./desk/node_modules/tsx/dist/loader.mjs --test test/end-to-end.test.ts

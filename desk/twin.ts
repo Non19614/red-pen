@@ -1,6 +1,7 @@
-// The twin: a copy of the clean lab, made for one run and deleted afterwards. Fly checks two grants (sprite.fork and sprite.destroy).
-// There is no token on this computer.
+// The twin: a copy of the clean lab, made for one run and deleted afterwards. The caretaker makes it and deletes it.
+// Without a caretaker the desk does it, and Fly checks two grants (sprite.fork and sprite.destroy). There is no token on this computer.
 import http from 'node:http';
+import { CARE, ask } from './care.js';
 import { answers } from './lab.js';
 
 export const TWIN = 'red-pen-twin';
@@ -25,17 +26,17 @@ function control(sprite: string, action: 'fork' | 'destroy', body: object): Prom
 }
 /** Deletes the twin. The name is fixed here, so nothing else can ever be deleted. */
 export async function removeTwin(): Promise<void> {
-  const r = await control(TWIN, 'destroy', {}).catch((e: Error) => ({ status: 0, text: e.message }));
-  if (r.status >= 300 && r.status !== 404) console.error(`The twin was not deleted: ${r.status} ${r.text.slice(0, 300)}`);
+  const r = await (CARE ? ask('delete-copy') : control(TWIN, 'destroy', {})).catch((e: Error) => ({ status: 0, text: e.message }));
+  if ((r.status < 200 || r.status >= 300) && r.status !== 404) console.error(`The twin was not deleted: ${r.status} ${r.text.slice(0, 300)}`);
 }
 /** Makes the twin and waits until it answers. Gives back how many seconds that took. */
 export async function makeTwin(): Promise<number> {
-  if (!CHECKPOINT) throw new Error('This Red Pen has no saved copy of the lab, so it cannot make a second one');
+  if (!CARE && !CHECKPOINT) throw new Error('This Red Pen has no saved copy of the lab, so it cannot make a second one');
   await removeTwin(); // left over from a run that was cut off
   const start = Date.now();
   for (let i = 1; ; i++) {
-    const r = await control(LAB, 'fork', { id: CHECKPOINT, new_sprite_name: TWIN });
-    if (r.status < 300 && !r.text.includes('"error"')) break;
+    const r = await (CARE ? ask('copy') : control(LAB, 'fork', { id: CHECKPOINT, new_sprite_name: TWIN })).catch((e: Error) => ({ status: 0, text: e.message }));
+    if (r.status >= 200 && r.status < 300 && !r.text.includes('"error"')) break;
     console.error(`Copying the lab failed, try ${i}: ${r.status} ${r.text.slice(0, 300)}`);
     // A deleted Sprite takes a moment to be really gone, and Fly may be busy with the lab. A refusal will not change by waiting.
     if (i === 6 || r.status === 401 || r.status === 403) throw new Error('Fly could not make a second lab just now. Please try again in a minute');
