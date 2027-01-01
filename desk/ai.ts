@@ -24,13 +24,13 @@ async function read(r: Response): Promise<{ text: string; usd: number }> {
   try { for await (const b of r.body as unknown as AsyncIterable<Uint8Array>) { buf += d.decode(b, { stream: true }); const ls = buf.split('\n'); buf = ls.pop() ?? ''; ls.forEach(line); } if (buf) line(buf); } catch (e) { bad = String(e).slice(0, 150); }
   pay(usd ?? 0.25); if (bad) throw new Error(`the answer broke off: ${bad}`); return { text, usd: usd ?? 0.25 }; // no price given: count a high guess
 }
-export async function ask<T>(model: string, system: string, parts: Part[], effort: 'low' | 'medium' = 'medium'): Promise<{ value: T; model: string; usd: number }> {
+export async function ask<T>(model: string, system: string, parts: Part[], effort: 'low' | 'medium' = 'medium', /** OpenRouter sets this much aside while it answers, so a short answer should not ask for room for a long one */ room = 24_000): Promise<{ value: T; model: string; usd: number }> {
   const url = await gateway(); let why = '';
   const content = parts.map((p) => ('text' in p ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: `data:${p.inline_data.mime_type};base64,${p.inline_data.data}` } }));
   for (let i = 1; i <= 4; i++) {
     if (spent() >= LIMIT) throw new Stop(`Spending limit reached: $${spent().toFixed(2)} of $${LIMIT}.`); calls[model] = (calls[model] ?? 0) + 1;
     try {
-      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(600_000), body: JSON.stringify({ model, stream: true, usage: { include: true }, max_tokens: 24_000, reasoning: { effort }, messages: [{ role: 'system', content: system }, { role: 'user', content }] }) });
+      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(600_000), body: JSON.stringify({ model, stream: true, usage: { include: true }, max_tokens: room, reasoning: { effort }, messages: [{ role: 'system', content: system }, { role: 'user', content }] }) });
       if (!r.ok) { const t = (await r.text()).replace(/\s+/g, ' ').slice(0, 300); if ([400, 401, 402, 403, 404].includes(r.status)) throw new Stop(`OpenRouter answered ${r.status}: ${t}`); throw new Error(`${r.status} ${t}`); }
       const a = await read(r); const j = a.text.slice(a.text.indexOf('{'), a.text.lastIndexOf('}') + 1); try { return { value: JSON.parse(j) as T, model, usd: a.usd }; } catch { throw new Error(`the answer was not JSON: ${a.text.slice(0, 120)}`); }
     } catch (e) { if (e instanceof Stop) throw e; why = (e as Error).message; await pause(5 * i); }

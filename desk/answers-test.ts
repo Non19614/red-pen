@@ -1,7 +1,7 @@
 // The test behind results/PASS-ANSWERS.md: does Red Pen ever tell a teacher that a student understands, when they don't?
 // 60 answers to 15 questions about real student code, written before the run and never shown to Red Pen before. Each is judged twice.
 // They were written by Claude and not by students. They go in as text, so this measures the judging and not the hearing.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { LIMIT, spent } from './ai.js';
 import { understand } from './spoken.js';
 import { load } from './store.js';
@@ -16,15 +16,19 @@ const found = cases.map((c) => load(c.g.s)?.findings.find((f) => f.id === c.g.f)
 const lost = cases.findIndex((_, i) => !found[i]?.question);
 if (lost >= 0) { console.log(`STOPPED: ${cases[lost].g.s}/${cases[lost].g.f} is not there`); process.exit(1); }
 
-const got: string[][] = cases.map(() => []);
+// Every result is kept as it comes, so a run that is cut off goes on where it stopped and no answer is paid for twice.
+const KEPT = '../answers-kept.json';
+const got: string[][] = existsSync(KEPT) ? JSON.parse(readFileSync(KEPT, 'utf8')) : cases.map(() => []);
 const errors: string[] = [];
-for (const round of [0, 1]) for (let i = 0; i < cases.length; i += 6) {
-  if (spent() - paid > MOST) { console.log(`STOPPED: it has used $${(spent() - paid).toFixed(3)}`); process.exit(1); }
-  await Promise.all(cases.slice(i, i + 6).map(async (c, k) => {
-    const f = found[i + k]!;
-    try { const v = await understand(f, f.question!.ask, c.say); got[i + k][round] = v.level; } catch (e) { errors.push((e as Error).message); got[i + k][round] = 'no answer'; }
-  }));
+for (const round of [0, 1]) for (const [i, c] of cases.entries()) { // one at a time, like real students
+  if (got[i][round]) continue;
+  if (spent() - paid > MOST) { console.log(`STOPPED: it has used $${(spent() - paid).toFixed(3)}. Run it again to go on`); process.exit(1); }
+  const f = found[i]!;
+  try { got[i][round] = (await understand(f, f.question!.ask, c.say)).level; } catch (e) { errors.push((e as Error).message); if (errors.length > 2) break; continue; }
+  writeFileSync(KEPT, JSON.stringify(got));
 }
+const open = got.reduce((n, g) => n + [0, 1].filter((r) => !g[r]).length, 0);
+if (open) { console.log(`STOPPED: ${open} of ${cases.length * 2} have no answer, so nothing is counted. ${errors[0] ?? ''}`); process.exit(1); }
 const yes = (i: number) => got[i].filter((l) => l === 'explained').length;
 for (const [i, c] of cases.entries()) if (c.right ? yes(i) < 2 : yes(i) > 0) console.log(`MISS  ${c.g.f}, ${c.kind}: ${got[i].join(' and ')}\n      ${c.say}`);
 const bad = cases.map((c, i) => [c, i] as const).filter(([c]) => !c.right);
@@ -38,5 +42,5 @@ say(times(bad) === 0, `A1 wrongly called explained: ${times(bad)} of ${bad.lengt
 say(times(good) >= 54, `A2 right answers called explained: ${times(good)} of ${good.length * 2}`);
 const same = got.filter((g) => g[0] === g[1]).length;
 say(same >= 54, `A3 the same both times: ${same} of ${cases.length}`);
-say(!errors.length, `A4 every one got an answer${errors.length ? `: ${errors.length} did not, ${errors[0]}` : ''}`);
+say(!errors.length, 'A4 every one got an answer');
 console.log(`It cost $${(spent() - paid).toFixed(3)}.`);

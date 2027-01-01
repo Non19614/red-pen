@@ -10,3 +10,11 @@ Written before the run, 1 January 2027. Run it with `./answers-test.sh`.
 - **A4** Every answer gets a result.
 
 **What it does not show.** Claude wrote the answers, and no student did. They go in as text, so it says nothing about how well a voice is heard.
+
+## First run, 1 January 2027: FAILED
+
+OpenRouter refused 85 of the 120 questions. The test sent six at once, and OpenRouter sets credit aside for each while it answers, more than was left. So A2, A3 and A4 failed.
+
+**A1 is not a pass either.** It said 0 wrong of 60, but many of those 60 never got an answer, and a refused question cannot be wrong. The run cost 10 cents.
+
+What changed is the test and not its marks: one question at a time, less room asked for each, every result kept, and nothing counted until all 120 are in.
