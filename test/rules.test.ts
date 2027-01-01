@@ -642,3 +642,41 @@ describe('a lab wiped after every student', () => {
     assert.deepEqual(said(), ['wipe', 'cold', 'wipe', 'cold']);
   });
 });
+
+describe('the message board in Pinecone', async () => {
+  const board = await import('../desk/board.js');
+  const lesson = await import('../desk/lesson.js');
+  const f = finding({ id: 'b1', title: 'The score stays after Restart', mistake: 'Old values are kept', talk: { at: '2026-12-30T10:00:00.000Z', tries: 1, level: 'not yet', turns: [{ level: 'not yet', quote: 'q', missed: 'Where the score lives.', ask: 'Where does your score live?', said: 'hm' }] } });
+  test('each agent writes only in its own slice, and nobody is named', async () => {
+    asked.length = 0;
+    reply = (u) => (u.startsWith('http://pine') ? json({}) : undefined);
+    await board.pin('tester', [board.fromTester(f)]);
+    await lesson.shareHeard(work({ student: 'Ada', findings: [f] }), f);
+    const to = asked.filter((a) => a.url.includes('red-pen-board')).map((a) => a.url.match(/namespaces\/([\w-]+)/)![1]);
+    assert.deepEqual(to, ['class-from-tester', 'class-from-listener']);
+    assert.ok(!board.book().posted.some((m) => /Ada/.test(m.text)));
+  });
+  test('a visitor writes nothing on it', async () => {
+    asked.length = 0;
+    await lesson.shareHeard(work({ guest: true, findings: [f] }), f);
+    assert.equal(asked.length, 0);
+    assert.deepEqual(board.everything([work({ guest: true, findings: [f] })]), { tester: [], listener: [], planner: [] });
+  });
+  test('reads the other two slices at the same moment, and never its own', async () => {
+    asked.length = 0;
+    let open = 0; let most = 0;
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (u: string, o: object) => { open++; most = Math.max(most, open); await new Promise((done) => setTimeout(done, 20)); open--; return real(u, o); }) as typeof fetch;
+    reply = (u) => (u.includes('from-listener') ? json({ matches: [{ _id: 'x', message: 'They mix up = and ===', at: 'now' }] }) : u.includes('from-planner') ? json({}, 404) : undefined);
+    try { assert.deepEqual(await board.readOthers('tester', 'a quiz'), [{ id: 'x', from: 'listener', text: 'They mix up = and ===', at: 'now' }]); } finally { globalThis.fetch = real; }
+    assert.equal(most, 2);
+    assert.ok(!asked.some((a) => a.url.includes('from-tester')));
+  });
+  test('an answer that was explained is not a message, and the newest message wins', async () => {
+    assert.deepEqual(board.fromListener({ ...f, talk: { ...f.talk!, level: 'explained' } }), []);
+    reply = (u) => (u.startsWith('http://pine') ? json({}) : undefined);
+    await board.pin('tester', [{ id: 'b1', text: 'Newer' }]);
+    assert.deepEqual(board.book().posted.filter((m) => m.id === 'b1').map((m) => m.text), ['Newer']);
+  });
+});
+

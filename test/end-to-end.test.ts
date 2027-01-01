@@ -70,6 +70,9 @@ test('a fault is found, filmed, kept in Box and remembered', async () => {
   assert.equal(first.progress?.stage, 'filming'); // the page was told about the last step
   assert.equal(seen.memories.length, 1);
   assert.ok(!JSON.stringify(seen.memories).includes('Ada'));
+  // And the tester left a message for the other two agents, in the second index.
+  assert.equal(seen.slices['class-from-tester']?.length, 1);
+  assert.ok(!JSON.stringify(seen.slices['class-from-tester']).includes('Ada'));
 });
 test('a student explains their own code out loud, and only the teacher can open that door', async () => {
   const f = first.findings[0];

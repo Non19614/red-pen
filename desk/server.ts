@@ -19,6 +19,7 @@ import { mark } from './mark.js';
 import * as register from './register.js';
 import { recheck } from './recheck.js';
 import * as box from './box.js';
+import { forPage } from './board.js';
 import { aloud as reportAloud, inWords, report } from './teacher.js';
 import { replay } from './replay.js';
 import { cleanLab } from './reset.js';
@@ -280,6 +281,7 @@ createServer(async (req, res) => {
     }
     if (req.method === 'POST' && at === '/hook/round') {
       if (!fromSchedule(String(req.headers['x-round'] ?? ''))) return void json(res, 403, { error: 'Only the schedule on this computer can ask for this.' });
+      woke('clock');
       await round('clock');
       return void json(res, 200, { ok: true });
     }
@@ -341,6 +343,7 @@ createServer(async (req, res) => {
     if (at === '/api/box') return void json(res, 200, { on: isOn(), talk: await canTalk() });
     if (at === '/api/report') return void json(res, 200, teacherReport());
     if (at === '/api/diary') return void json(res, 200, { ...diaryFor(), lease });
+    if (at === '/api/board') return void json(res, 200, forPage());
     if (at === '/api/lesson') return void json(res, 200, lesson.lastLesson() ?? null);
     if (at === '/api/box-view') { const v = boxView(); return void json(res, 200, v ? { ...v, register: register.rows(all().map(withTalks), {}).problems.map((r) => r.slice(0, 5)) } : null); }
     if (at === '/api/class') return void json(res, 200, sharedMistakes(all().map(withTalks)));

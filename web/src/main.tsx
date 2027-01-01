@@ -5,7 +5,7 @@ import type { Report } from '../../desk/teacher.js';
 import type { Drill, Submission } from '../../desk/types.js';
 import { NotAllowed, addWork, checkCode, getClass, type Code, markAgain, teacherCode } from './api.js';
 import { Nib, Play } from './Pen.js';
-import { Files, Listens, Remembers } from './Agent.js';
+import { Files, Listens, Messages, Remembers } from './Agent.js';
 import { Cheat } from './Cheat.js';
 import { HandIn } from './HandIn.js';
 import { Register } from './Register.js';
@@ -64,6 +64,7 @@ function App() {
           : <Register all={data.all} shared={data.shared} report={data.report} talk={data.talk} open={route} refresh={refresh} again={(id) => asTeacher(() => markAgain(id))} />}
         {home && <Listens r={data.report} all={data.all} />}
         {home && data.box && <Files all={data.all} />}
+        {home && <Messages />}
         {home && <Remembers r={data.report} all={data.all} />}
         {home && data?.box && <HandIn refresh={refresh} />}
         {home && <Cheat d={data.drill} refresh={refresh} />}

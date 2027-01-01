@@ -75,6 +75,9 @@ export const standIns = createServer((req, res) => {
       const prompt = messages.map((m) => (typeof m.content === 'string' ? m.content : m.content.map((c) => c.text ?? '').join('\n'))).join('\n');
       return void res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(answer(prompt)) } }], usage: { cost: 0.01 } })}\n\ndata: [DONE]\n\n`);
     }
+    const pinned = url.match(/\/indexes\/red-pen-board\/namespaces\/([\w-]+)\/documents\/(upsert|search)$/); // the second index
+    if (pinned?.[2] === 'upsert') { (seen.slices[pinned[1]] ??= []).push(...JSON.parse(raw.toString()).documents); return void json({}); }
+    if (pinned) return void json({ matches: seen.slices[pinned[1]] ?? [] });
     const slice = url.match(/\/namespaces\/(class-\w+)\/documents\/(upsert|search)$/); // the planner's own slices
     if (slice?.[2] === 'upsert') { (seen.slices[slice[1]] ??= []).push(...JSON.parse(raw.toString()).documents); return void json({}); }
     if (slice) return void json({ matches: seen.slices[slice[1]] ?? [] });

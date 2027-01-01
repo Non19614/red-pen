@@ -1,6 +1,7 @@
 node_modules
 teacher-code.txt
 judge-code.txt
+hook-secret.txt
 data
 spent.json
 *.tgz

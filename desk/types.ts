@@ -26,7 +26,7 @@ export type Status = 'broken' | 'fixed' | 'unsure';
 /** One look at a problem, at one version of the student's work. */
 export type Look = { sha: string; at: string; status: Status; clip?: string; note?: string; boxVersion?: string };
 /** A question for a talk with the student. It helps the teacher hear if they understand their code. It proves nothing by itself. */
-export type Question = { ask: string; listenFor: string };
+export type Question = { ask: string; listenFor: string; /** another agent's message that made the tester ask this */ because?: { from: 'tester' | 'listener' | 'planner'; text: string } };
 /** Why an old break was tried here. Places start at 1. A missing place means Pinecone found nothing in common in that way. */
 export type Origin = {
   /** the old break, by the id it has in Pinecone and in the notebook */ id: string; at: string;
@@ -62,6 +62,16 @@ export type Submission = {
 /** What the cheating project tried, and how it went. */
 export type Attempt = { what: string; result: 'stopped' | 'got in' | 'not sure'; detail: string };
 export type Drill = { state: 'waiting' | 'running' | 'done' | 'failed'; at: string; now?: string; why?: string; attempts: Attempt[] };
+export type Agent = 'tester' | 'listener' | 'planner';
+/** One message on the board in Pinecone. */
+export type Message = { id: string; from: Agent; text: string; at: string };
+/** A message that another agent found and used. */
+export type Used = { id: string; from: Agent; by: Agent; text: string; at: string; for: string };
+export type Board = { posted: Message[]; used: Used[]; searches: number; count: Record<Agent, number> };
+/** What woke the desk. */
+export type Why = 'github' | 'box' | 'clock' | 'page' | 'start';
+export type Wake = { at: string; why: Why; /** seconds without a tick before it */ slept: number; /** this program had to start again: it was stopped and not only frozen */ restarted: boolean; did: string[] };
+export type Diary = { wakes: Wake[]; day: Partial<Record<Why, number>> & { times: number; slept: number } };
 /** What is in the teacher's Box, for the page. */
 export type BoxView = { at: string; /** the files at the top */ files: string[]; /** the students' folders */ folders: string[]; asked: string[]; first?: string; lesson?: string; note?: { student: string; text: string } };
 /** The next lesson for the class, planned from what the tester and the listener left in the shared memory. */

@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { JUDGE, LIMIT, ask, spent } from './ai.js';
 import { pair, pairs } from './alike.js';
+import * as board from './board.js';
 import * as memory from './memory.js';
 import { DATA, all as everything } from './store.js';
 import type { Finding, Lesson, Submission } from './types.js';
@@ -40,7 +41,11 @@ function heard(s: Submission, f: Finding): Slip[] {
 /** No student and no project is named in Pinecone. */
 export const share = (list: Slip[]): Promise<number> => memory.remember(list.map((s) => ({ _id: s.id, about: s.idea, cause: s.idea, title: s.from, project: 'class', steps: '[]' })), 'ideas');
 /** The listener leaves what a student could not explain as soon as they have answered. */
-export const shareHeard = (s: Submission, f: Finding): Promise<number> => (s.guest || f.notAProblem ? Promise.resolve(0) : share(heard(s, f)));
+export const shareHeard = async (s: Submission, f: Finding): Promise<number> => {
+  if (s.guest || f.notAProblem) return 0;
+  const [n] = await Promise.all([share(heard(s, f)), board.pin('listener', board.fromListener(f))]);
+  return n;
+};
 /** The closest open problem of another student. Slips from an answer belong to the problem it was about. */
 function closest(near: string[], me: Slip, open: Map<string, Slip>): string | undefined {
   return near.map((id) => open.get(id.replace(/-said$/, ''))).find((o) => o && o.student !== me.student)?.id;
@@ -103,6 +108,7 @@ export async function plan(list: Submission[], force = false): Promise<Lesson | 
   const lesson = check(value, all, near, usd);
   keep(lesson);
   await memory.remember([{ _id: `lesson-${print}`, about: `${lesson.topic}. ${lesson.why}`, cause: lesson.topic, title: lesson.topic, project: 'class', steps: '[]' }], 'lessons').catch(() => 0);
+  await board.pin('planner', [board.fromPlanner(lesson)]).catch((e: Error) => console.log(`   Could not pin the lesson on the board: ${e.message}`));
   return lesson;
 }
 /** The students come from the slips, never from the AI's own words. */

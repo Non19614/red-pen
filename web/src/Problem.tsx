@@ -72,6 +72,7 @@ export function Problem({ s, f, all, refresh }: { s: Submission; f: Finding; all
             </div>
             {linked && <p class="linked" role="status">{linked}</p>}
             {f.talk && <Said s={s} talk={f.talk} />}
+            {f.question.because && <p class="because-note">I asked this because {f.question.because.from === 'planner' ? 'the planner wrote' : 'the listener heard'}: {f.question.because.text}</p>}
             <details><summary>What to listen for</summary><p>{f.question.listenFor}</p><p>AI wrote this from their code. If a student says something else, look before you judge.</p></details>
           </div>
         )}

@@ -3,9 +3,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DATA } from './store.js';
+import type { Diary, Wake, Why } from './types.js';
 
-export type Why = 'github' | 'box' | 'clock' | 'page' | 'start';
-export type Wake = { at: string; why: Why; /** seconds without a tick before it */ slept: number; /** this program had to start again: it was stopped and not only frozen */ restarted: boolean; did: string[] };
 const BOOK = path.join(DATA, 'diary.json');
 const TICK = path.join(DATA, 'awake.txt'); // kept on disk, so a cold start knows when the last one ended
 const HOLE = Number(process.env.SLEPT_AFTER ?? 45) * 1000;
@@ -41,10 +40,10 @@ export function tick(now = Date.now()): void {
   if (!fresh && now - before < HOLE) write(TICK, String(now));
 }
 /** What the page shows: the newest first, and the last 24 hours in numbers. */
-export function diaryFor(now = Date.now()): { wakes: Wake[]; day: Partial<Record<Why, number>> & { times: number; slept: number } } {
+export function diaryFor(now = Date.now()): Diary {
   const all = diary();
   const today = all.filter((w) => Date.parse(w.at) > now - 86_400_000);
-  const day = { times: today.length, slept: today.reduce((sum, w) => sum + w.slept, 0) } as Partial<Record<Why, number>> & { times: number; slept: number };
+  const day = { times: today.length, slept: today.reduce((sum, w) => sum + w.slept, 0) } as Diary['day'];
   for (const w of today) day[w.why] = (day[w.why] ?? 0) + 1;
   return { wakes: all.slice(-20).reverse(), day };
 }

@@ -356,3 +356,14 @@ textarea { width: 100%; padding: 12px 14px; border: 1.5px solid var(--pencil); b
   .taped { transform: rotate(.6deg); }
 }
 @media (prefers-reduced-motion: reduce) { .spinner, .current .dot, .ghost { animation: none; } .key, .marks > button { transition: none; } }
+
+/* The Sprite's diary, and what the agents write to each other */
+.woke { display: grid; justify-items: start; gap: 14px; margin-top: 28px; }
+.woke ul { width: 100%; margin-top: 8px; }
+.board-notes > .soft { max-width: 62ch; margin-top: 18px; }
+.pins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 40px; margin: 36px 0 28px; border-top: 1px solid var(--hair); }
+.pins > div { display: grid; align-content: start; gap: 10px; padding-top: 22px; }
+.pins h3 { color: var(--pen); font-size: 22px; line-height: 1.2; }
+.pins p { overflow-wrap: anywhere; }
+.ask .because-note { color: var(--ink-2); font: 400 15.5px/1.45 var(--sans); }
+@media (max-width: 810px) { .pins { grid-template-columns: 1fr; } }

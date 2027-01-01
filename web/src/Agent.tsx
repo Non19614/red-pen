@@ -1,13 +1,31 @@
 // What Red Pen did by itself, read back from its own log, and what it remembers.
 import { useEffect, useState } from 'preact/hooks';
 import type { Report } from '../../desk/teacher.js';
-import type { Submission } from '../../desk/types.js';
-import { inBox, type InBox } from './api.js';
+import type { Board, Diary, Submission } from '../../desk/types.js';
+import { diary, inBox, messageBoard, type InBox } from './api.js';
 import { Underline } from './Pen.js';
 import { go } from './route.js';
 import { plural, readable } from './words.js';
 
 const when = (at: string) => new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+const WHY = { github: 'GitHub told me about new work', box: 'New work in Box', clock: 'Time for my 5-minute look', page: 'Somebody opened this page', start: 'I was started again' } as const;
+const long = (s: number) => (s < 90 ? `${s} seconds` : s < 5400 ? `${Math.round(s / 60)} minutes` : `${(s / 3600).toFixed(1)} hours`);
+/** The Sprite's own diary: each time it woke, and why. */
+function Woke() {
+  const [d, set] = useState<Diary | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { diary().then(set, () => 0); }, []);
+  const sleeps = d?.wakes.filter((w) => w.slept > 0) ?? [];
+  if (!d || !sleeps.length) return null;
+  return (
+    <div class="woke">
+      <p class="soft">In the last 24 hours I woke up {plural(d.day.times, 'time')} and slept {long(d.day.slept)}. Asleep, I use no computer time.</p>
+      <button class="key small" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close my diary' : 'Why did I wake up?'}</button>
+      {open && <ul>{sleeps.slice(0, 12).map((w, i) => <li key={w.at}><p>{WHY[w.why]}, after {long(w.slept)} asleep. {w.did.length ? `${w.did.join('. ')}.` : i ? 'Nothing new, so I went back to sleep.' : ''}</p><time dateTime={w.at}>{when(w.at)}</time></li>)}</ul>}
+    </div>
+  );
+}
 
 export function Did({ r }: { r: Report }) {
   const [all, setAll] = useState(false);
@@ -20,6 +38,7 @@ export function Did({ r }: { r: Report }) {
         {r.did.length > 3 && <button class="key small" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${r.did.length}`}</button>}
         {r.lookedAt && <p class="soft">I last looked for new work on {when(r.lookedAt)}.{r.looks && r.looks.alone > 0 && ` In the last 24 hours I looked ${plural(r.looks.times, 'time')}, ${r.looks.alone} of them while nobody had this page open.`}</p>}
       </div>
+      <Woke />
     </section>
   );
 }
@@ -38,6 +57,25 @@ export function Remembers({ r, all }: { r: Report; all: Submission[] }) {
           {s && f && <button class="key" onClick={() => go(`${s.id}/${f.id}/learned`)}>See how one break led to another</button>}
         </div>
       </div>
+    </section>
+  );
+}
+const WHO = { tester: 'The tester', listener: 'The listener', planner: 'The planner' } as const;
+/** What the three agents write to each other. */
+export function Messages() {
+  const [b, set] = useState<Board | null>(null);
+  useEffect(() => { messageBoard().then(set, () => 0); }, []);
+  if (!b?.posted.length) return null;
+  const u = b.used[0];
+  return (
+    <section class="teach board-notes">
+      <h2>We leave each other <Underline seed={14}>messages</Underline></h2>
+      <p class="soft">I am three agents. Each one pins what it learned on a message board in Pinecone, in its own slice, and searches what the others wrote.</p>
+      <div class="pins">{(['tester', 'listener', 'planner'] as const).map((a) => {
+        const m = b.posted.find((x) => x.from === a);
+        return m && <div key={a}><h3>{WHO[a]}</h3><p>{m.text}</p><time class="soft" dateTime={m.at}>{when(m.at)}</time></div>;
+      })}</div>
+      {u && <p>{WHO[u.by]} read a message from {WHO[u.from].toLowerCase()}, and asked a student: “{readable(u.for)}”</p>}
     </section>
   );
 }
