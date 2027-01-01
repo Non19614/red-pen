@@ -39,3 +39,7 @@ W1, until a command sent from my Mac has run, the mean of five. About 2 seconds 
 | L3, the first job after the wake | It finished, 90 of 90, with a gap of **104 seconds** between two of its lines |
 
 So a Sprite that falls asleep by itself holds its programs still, and they carry on where they were at the next wake. A Sprite that is told to stop ends them, warm or cold (C1). Work that nobody waits for is late without a lease, and not lost.
+
+## On the real desk, 1 January 2027
+
+With nobody on the page, the desk's own diary says: asleep, woken by its schedule at 08:30:01 and at 08:35:01 (Lagos), asleep for 4 and 5 minutes before that, and its program was never started again. It is at `/api/diary` on the live page.
