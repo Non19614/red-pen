@@ -16,7 +16,7 @@ export type Try = { text: string; state: 'next' | 'trying' | 'checking' | 'broke
 export type Replay = { state: 'waiting' | 'running' | 'done' | 'failed'; at: string; clip?: string; why?: string };
 
 /** The first and the newest version, run at the same time on two identical labs. No AI is used. */
-export type Together = { state: 'waiting' | 'running' | 'done' | 'failed'; at: string; now?: string; before?: string; after?: string; /** how long the copy of the lab took to be ready */ seconds?: number; why?: string };
+export type Together = { state: 'waiting' | 'running' | 'done' | 'failed'; at: string; now?: string; before?: string; after?: string; /** how long the second lab took to be ready */ seconds?: number; why?: string };
 
 /** Where Red Pen is in its work, so the page can always say what is happening. */
 export type Stage = 'cleaning' | 'reading' | 'trying' | 'judging' | 'filming';

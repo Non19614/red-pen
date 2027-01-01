@@ -46,6 +46,6 @@ for i in $(seq 30); do curl -fsS -m 3 http://localhost:8080/health >/dev/null 2>
 curl -fsS -m 240 -X POST -H @<(printf "x-round: %s" "$(cat /home/sprite/redpen/round-secret.txt)") http://localhost:8080/hook/round
 R
 chmod +x ~/redpen/round.sh; sprite-env automation delete look-for-work >/dev/null 2>&1; sprite-env automation create look-for-work --cron "*/5 * * * *" --exec --timeout 300 --after sleep_if_woken -- /bin/bash /home/sprite/redpen/round.sh >/dev/null && echo "OK    it looks for work every 5 minutes, also when it is asleep"; ~/redpen/round.sh >/dev/null && echo "OK    a round works"'
-f config update -o "$ORG" red-pen-desk --auto-idle --idle-timeout 60s >/dev/null && echo "OK    the desk may sleep now"
+for i in 1 2 3 4; do f config update -o "$ORG" red-pen-desk --auto-idle --idle-timeout 60s >/dev/null && idle=1 && break; sleep 5; done; [ "$idle" = 1 ] && echo "OK    the desk may sleep now"
 echo; echo "Your page:"; f url -o "$ORG" -s red-pen-desk
 echo; echo "Your teacher code is in teacher-code.txt. Do not share it. The judge code is in judge-code.txt: it marks 8 new projects, 2 for each judge, then stops. Do not paste either to Claude."

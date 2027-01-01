@@ -36,7 +36,7 @@ export async function together(s: Submission, id: string): Promise<void> {
   try {
     tell({ state: 'running', now: 'Wiping the lab clean' });
     await cleanLab();
-    tell({ now: 'Making an identical copy of the lab' });
+    tell({ now: 'Getting a second lab ready, the same as the first' });
     const seconds = await makeTwin();
     tell({ now: 'Running both versions with the same clicks', seconds });
     // Wait for both, even if one fails, so nothing is still running when the copy is deleted.

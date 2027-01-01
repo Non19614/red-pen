@@ -287,6 +287,22 @@ describe('before and after, on two identical labs', () => {
     assert.deepEqual(asked.filter((a) => a.url.startsWith('http://files/')).map((a) => a.url.slice(-40)), [OLD, NEW]);
   });
   test('deletes the copy afterwards, and never anything else', async () => { await go(); assert.equal(door.at(-1), '/v1/sprites/red-pen-twin/control/destroy'); assert.ok(door.filter((u) => u.endsWith('destroy')).every((u) => u.includes('/red-pen-twin/'))); });
+  test('with a second lab that stays, it is wiped before the first run and after every run, and nothing is copied or deleted', async () => {
+    const list = path.join(DIR, 'second.txt');
+    writeFileSync(path.join(DIR, 'sprite-env'), `#!/bin/bash\necho "$*" >> ${list}; [ ! -e ${DIR}/no-wipe ]\n`, { mode: 0o755 });
+    Object.assign(process.env, { TWIN_CLEAN: 'v3', SPRITE_ENV: path.join(DIR, 'sprite-env') });
+    const said = () => readFileSync(list, 'utf8').trim().split('\n');
+    const one = ['sprite restore red-pen-twin v3', 'sprite stop red-pen-twin --cold'];
+    try {
+      assert.equal((await go()).state, 'done');
+      assert.deepEqual(said(), [...one, ...one]);
+      assert.equal((await go({ twinBreaks: true })).state, 'failed');
+      assert.deepEqual(said(), [...one, ...one, ...one], 'wiped after a run that failed too');
+      assert.deepEqual(door, [], 'the desk asked Fly for no copy and no deletion');
+      writeFileSync(path.join(DIR, 'no-wipe'), ''); await go(); // the wipe afterwards fails, so the next run must not start
+      const t = await go(); assert.equal(t.state, 'failed'); assert.match(t.why!, /could not be wiped clean, so nothing was run in it/); assert.deepEqual(ran, []);
+    } finally { delete process.env.TWIN_CLEAN; rmSync(path.join(DIR, 'no-wipe'), { force: true }); }
+  });
   test('deletes the copy even when a run fails', async () => { const t = await go({ twinBreaks: true }); assert.equal(t.state, 'failed'); assert.equal(door.at(-1), '/v1/sprites/red-pen-twin/control/destroy'); });
   test('waits and tries again when Fly has no room yet', async () => { const t = await go({ forks: [402, 409] }); assert.equal(t.state, 'done'); assert.equal(door.filter((u) => u.endsWith('fork')).length, 3); });
   test('stops with a plain message when Fly refuses', async () => { const t = await go({ forks: [403] }); assert.match(t.why!, /could not make a second lab/); assert.equal(door.filter((u) => u.endsWith('fork')).length, 1); });
