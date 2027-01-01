@@ -18,7 +18,7 @@
 
 **Wiping depends on Sprites.** Red Pen puts the lab back to a saved copy. If that fails, it stops instead of carrying on with a dirty lab.
 
-**Not every wake has been seen yet.** The schedule and a page visit have woken the real desk. A push on GitHub can wake it too, if the student's project has a webhook, but that has only been tried in tests. The same goes for the lease while it marks: it was measured on a test Sprite, and the real desk has marked nothing since it got one. The schedule finds new work on GitHub within 5 minutes in any case.
+**Not every wake has been seen yet.** The schedule and a page visit have woken the real desk. A push on GitHub can wake it too, if the student's project has a webhook, but that has only been tried in tests. The lease was measured on a test Sprite, and the real desk has taken it twice, for **Before and after**. It has not marked a new project since it got one. The schedule finds new work on GitHub within 5 minutes in any case.
 
 **The two agents in Box are new.** They ran on one real project so far. The tester's check of a draft is a set of rules and not AI: it knows the names in the code and what it saw, and a draft could still give a hint away in plain words.
 
