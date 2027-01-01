@@ -1,6 +1,7 @@
 // What is in the teacher's Box right now, for the page. Judges and visitors can't open that folder, so Red Pen shows it: read from Box itself, every 5 minutes.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { exchange } from './between.js';
 import * as box from './box.js';
 import { NAME } from './register.js';
 import { DATA, all } from './store.js';
@@ -28,6 +29,7 @@ export async function lookAtBox(): Promise<void> {
     asked: (await box.briefs()).map((b) => b.name).filter((n) => !/^check /i.test(n)),
     first: first && hideLinks(first),
     lesson: await words(files.find((f) => f.name === LESSON)?.id).catch(() => undefined),
+    between: await exchange(own).catch(() => undefined),
     note: s && text ? { student: s.student, text: hideLinks(text) } : undefined,
   };
   mkdirSync(DATA, { recursive: true });

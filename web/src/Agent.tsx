@@ -101,11 +101,11 @@ export function Listens({ r, all }: { r: Report; all: Submission[] }) {
 /** The teacher's Box, as it is now. A visitor can't open that folder, so its newest files are shown here. */
 export function Files({ all }: { all: Submission[] }) {
   const [box, setBox] = useState<InBox | null>(null);
-  const [open, setOpen] = useState<'first' | 'register' | 'lesson' | 'note'>('first');
+  const [open, setOpen] = useState<'first' | 'register' | 'lesson' | 'note' | 'between'>('first');
   useEffect(() => { inBox().then(setBox, () => 0); }, [all.length]);
   if (!box?.first) return null;
   const sheet = box.register.map((r) => r.filter((_, j) => box.register.slice(1).some((x) => x[j]))); // no empty columns
-  const tabs = [['first', 'Who to see first'], ['register', 'Class register'], ...(box.lesson ? [['lesson', 'Next lesson']] : []), ...(box.note ? [['note', `Note for ${box.note.student}`]] : [])] as [typeof open, string][];
+  const tabs = [['first', 'Who to see first'], ['register', 'Class register'], ...(box.lesson ? [['lesson', 'Next lesson']] : []), ...(box.note ? [['note', `Note for ${box.note.student}`]] : []), ...(box.between ? [['between', 'Two agents at work']] : [])] as [typeof open, string][];
   return (
     <section class="tries cheat in-box">
       <div class="cheat-words">
@@ -118,7 +118,11 @@ export function Files({ all }: { all: Submission[] }) {
       </div>
       <div class="acts tabs">{tabs.map(([k, t]) => <button key={k} class="key small" aria-pressed={open === k} onClick={() => setOpen(k)}>{t}</button>)}</div>
       <div class="paper" tabIndex={0} role="region" aria-label={tabs.find(([k]) => k === open)?.[1]}>
-        {open === 'register'
+        {open === 'between' && box.between ? <div class="between">
+          <h3>The tester left this</h3><ul>{box.between.saw.map((t) => <li key={t}>{t}</li>)}</ul>
+          <h3>The note-writer read it, and wrote</h3><p>{box.between.draft}</p>
+          <h3>The tester read that, and said</h3><p>{box.between.said}</p>
+        </div> : open === 'register'
           ? <table><thead><tr>{sheet[0].map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{sheet.slice(1).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>
           : <pre>{open === 'note' ? box.note!.text : open === 'lesson' ? box.lesson : box.first}</pre>}
       </div>

@@ -12,6 +12,7 @@ import { drill, lastDrill, saveDrill } from './drill.js';
 import { latest as newestOnGitHub, readLink } from './github.js';
 import { answer, isOn, lookInBox, toExplain } from './handin.js';
 import { lastDay, looked, pageUsed } from './looks.js';
+import { work as between } from './between.js';
 import { boxView, lookAtBox } from './box-view.js';
 import { fromGitHub, fromSchedule, hooksOn, pushed } from './hook.js';
 import * as lesson from './lesson.js';
@@ -79,6 +80,7 @@ async function handle(s: Submission): Promise<void> {
       Object.assign(s, { sha, findings: [], unfilmed: [] });
       await mark(s, sharedMistakes(all()).map((m) => m.mistake));
     }
+    if (isOn()) await between(s).catch((e: Error) => note(s, `The note-writer could not help: ${e.message}`));
     await answer(s);
     s.state = 'done';
     note(s, 'Done');

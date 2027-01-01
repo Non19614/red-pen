@@ -367,3 +367,8 @@ textarea { width: 100%; padding: 12px 14px; border: 1.5px solid var(--pencil); b
 .pins p { overflow-wrap: anywhere; }
 .ask .because-note { color: var(--ink-2); font: 400 15.5px/1.45 var(--sans); }
 @media (max-width: 810px) { .pins { grid-template-columns: 1fr; } }
+.between { display: grid; gap: 10px; }
+.between h3 { margin-top: 10px; color: var(--pen); font-size: 20px; line-height: 1.25; }
+.tries .between ul { margin: 0; border: 0; }
+.tries .between li { display: block; padding: 4px 0; border: 0; }
+.between li, .between p { max-width: 74ch; overflow-wrap: anywhere; }

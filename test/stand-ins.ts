@@ -48,6 +48,7 @@ function answer(prompt: string): unknown {
     const wanted = prompt.includes('WHAT THE TEACHER ASKED FOR') ? [{ want: 'a button that adds 1', checks: [0] }, { want: 'the page opens', checks: [1] }, { want: 'a restart button', missing: true }, { want: 'made up', checks: [99] }] : undefined;
     return { about: 'An adder', wanted, checks: [{ suspect: 'adds 2', expected: '1 is shown after one press', steps, memory: 0 }, { suspect: 'none', expected: 'the page opens', steps: [] }, { suspect: 'repeat', expected: '1 is shown after the first press', steps }] };
   }
+  if (prompt.includes('You write the first lines')) { const { faults } = JSON.parse(prompt.slice(prompt.indexOf('{\n'), prompt.lastIndexOf('}\nJSON') + 1)); return { first: faults.find((f: { now: string }) => f.now !== 'fixed')?.id ?? '', words: 'The button adds the right number now. Well done for finding that one by yourself.' }; }
   if (prompt.includes('A clip was filmed')) return { seen: true, why: '' };
   if (prompt.includes('A student changed their project')) {
     const right = prompt.includes('Adder ÷ | Add 1 | 1') || /final page text: [^\n]*(?:\n[^\n]*){0,6}\n?1\b/.test(prompt);
@@ -91,6 +92,9 @@ export const standIns = createServer((req, res) => {
     if (url === '/box/2.0/files/brief1/content') return void res.end('A sum page.\n- a button that adds 1\n- the page opens\n- a restart button');
     if (url.startsWith('/box/2.0/folders/folder-Bola/items')) return void json({ entries: handedIn.map((z) => ({ type: 'file', id: z.id, name: z.name, sha1: createHash('sha1').update(z.data).digest('hex'), modified_at: z.at })) });
     if (/^\/box\/2\.0\/files\/zip\d+\/content$/.test(url)) return void res.end(handedIn.find((z) => url.includes(`/${z.id}/`))!.data);
+    if (/^\/box\/2\.0\/folders\/folder-Between/.test(url)) return void json({ entries: Object.keys(kept).filter((n) => n.endsWith('.json')).map((n) => ({ type: 'file', id: `json-${encodeURIComponent(n)}`, name: n })) });
+    const between = url.match(/^\/box\/2\.0\/files\/json-(.+)\/content$/);
+    if (between) return void res.end(kept[decodeURIComponent(between[1])]);
     if (url === '/box/2.0/folders') return void json({ id: `folder-${JSON.parse(raw.toString()).name}` }, 201);
     if (url.startsWith('/box/upload/files/')) {
       if (raw.includes('name="file"; filename="Class register.xlsx"')) {
@@ -98,7 +102,7 @@ export const standIns = createServer((req, res) => {
         sheet.data = raw.subarray(from, raw.lastIndexOf('\r\n--')); sheet.saved++;
         return void json({ entries: [{ id: 'sheet' }] }, 201);
       }
-      const text = raw.toString().match(/name="file"; filename="([^"]+\.txt)"[^]*?\r\n\r\n([^]*)\r\n--/);
+      const text = raw.toString().match(/name="file"; filename="([^"]+\.(?:txt|json))"[^]*?\r\n\r\n([^]*)\r\n--/);
       if (text) kept[text[1]] = text[2];
       seen.boxVersions++;
       seen.boxNames.push(url);

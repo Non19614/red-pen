@@ -35,7 +35,7 @@ on red-pen-desk "sprite-env sprite restore red-pen-lab $v >/dev/null && echo 'sp
 sleep 5
 on red-pen-lab "$healthy; if [ -e ~/dirty.txt ]; then echo 'FAIL  the old file is still in the lab'; else echo 'OK    the old file is gone'; fi"
 echo "== Can the desk stop the lab cold, and does it come back when it is called?"
-on red-pen-lab 'echo mark > /dev/shm/left-in-memory.txt; echo "a mark is in the lab\x27s memory"'
+on red-pen-lab 'echo mark > /dev/shm/left-in-memory.txt; echo "a mark is in the memory of the lab"'
 on red-pen-desk 'rm -f ~/redpen/lab-cold.txt; sprite-env sprite stop red-pen-lab --cold >/dev/null && for i in $(seq 40); do curl -fsS -m 10 http://lab--red-pen-lab.sprite.internal/health >/dev/null 2>&1 && ok=1 && break; sleep 1; done; [ "$ok" = 1 ] && echo "sprite-env sprite stop red-pen-lab --cold" > ~/redpen/lab-cold.txt && echo "OK    stopped cold, and it answered the desk again" || echo "FAIL  the lab did not come back after a cold stop, so the desk will not use it"'
 on red-pen-lab '[ -e /dev/shm/left-in-memory.txt ] && echo "FAIL  the mark is still in memory" || echo "OK    the mark in memory is gone"'
 f stop -o "$ORG" red-pen-desk >/dev/null 2>&1 || true; f stop -o "$ORG" red-pen-lab >/dev/null 2>&1 || true

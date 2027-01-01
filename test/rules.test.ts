@@ -680,3 +680,65 @@ describe('the message board in Pinecone', async () => {
   });
 });
 
+describe('the tester and the note-writer, through one Box folder', async () => {
+  const between = await import('../desk/between.js');
+  const two = [finding({ id: 'a1', title: 'The score stays after Restart', cause: 'game.js line 4: resetBoard() never sets topScore', hint: 'What does Restart set back?' }), finding({ id: 'a2', title: 'The third card never turns back' })];
+  const s = () => work({ id: 'btw', student: 'Bola', repo: 'box-9/maze', findings: structuredClone(two), box: { folder: '9', project: 'maze', sha: 'a'.repeat(40) } as Submission['box'] });
+  const good = 'Look at the score first. It stops a new game from starting well, and the cards may be easier to check after that.';
+  const draft = (words: string, first = 'a1') => between.refuse({ state: between.saw(s()).state, first, words }, between.saw(s()));
+  /** A Box that keeps what it is given, and an AI that answers with these words. */
+  const shelves = (words: string) => {
+    const files: Record<string, string> = {}; const order: string[] = []; let calls = 0;
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: { method?: string; body?: unknown } = {}) => {
+      if (url.startsWith('http://ai')) { if (url.endsWith('/models')) return json({ data: [] }); calls++; order.push('ai'); return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify({ first: 'a1', words }) } }], usage: { cost: 0.001 } })}\n\ndata: [DONE]\n\n`); }
+      if (url === 'http://box/2.0/folders') return json({ id: 'x' });
+      if (url.includes('/upload/')) { const f = (init.body as FormData).get('file') as File; files[f.name] = await f.text(); order.push(`wrote ${f.name}`); return json({ entries: [{ id: '1' }] }); }
+      if (url.includes('/items')) return json({ entries: Object.keys(files).map((name) => ({ type: 'file', id: encodeURIComponent(name), name })) });
+      const at = url.match(/\/files\/(.+)\/content$/); if (at) { order.push(`read ${decodeURIComponent(at[1])}`); return new Response(files[decodeURIComponent(at[1])]); }
+      return json({}, 404);
+    }) as typeof fetch;
+    return { files, order, calls: () => calls, close: () => { globalThis.fetch = real; } };
+  };
+  test('each one reads what the other left in Box, and the student gets the words', async () => {
+    const b = shelves(good); const x = s();
+    try {
+      assert.equal(await between.work(x), good);
+      assert.deepEqual(b.order, ['wrote Bola, maze, what the tester saw.json', 'read Bola, maze, what the tester saw.json', 'ai', 'wrote Bola, maze, draft of the note.json', 'read Bola, maze, draft of the note.json', 'wrote Bola, maze, what the tester says.json']);
+      assert.ok(!b.files['Bola, maze, what the tester saw.json'].includes('Bola'), 'the note-writer is not told who it is');
+      const { letter } = await import('../desk/handin.js');
+      assert.ok(letter(x).startsWith(`Hello Bola,\n\n${good}\n`));
+      await between.work(x);
+      assert.equal(b.calls(), 1, 'the same version is never paid for twice');
+      x.findings[0].status = 'fixed';
+      assert.ok(!letter(x).includes(good), 'old words are not left on a new version');
+    } finally { b.close(); }
+  });
+  test('a draft that gives the answer away is refused, and the plain note goes out', async () => {
+    const b = shelves('Look at the score first, because resetBoard never touches it, so it stays.'); const x = s();
+    try {
+      assert.equal(await between.work(x), undefined);
+      assert.match(b.files['Bola, maze, what the tester says.json'], /names a part of the code/);
+      const { letter } = await import('../desk/handin.js');
+      assert.ok(!letter(x).includes('resetBoard'));
+    } finally { b.close(); }
+  });
+  test('what the tester refuses', () => {
+    assert.equal(draft(good), undefined);
+    assert.match(draft(good, 'zz')!, /did not see/);
+    assert.match(draft('Look at line 4 of your game first, that is where it goes wrong.')!, /where to look/);
+    assert.match(draft('Your topScore is what you should look at first, before the cards.')!, /names a part/);
+    assert.match(draft('See https://example.com first, it explains what is wrong here.')!, /link/);
+    assert.match(draft('Hi')!, /too long|empty/);
+    assert.match(between.refuse({ state: 'old', first: 'a1', words: good }, between.saw(s()))!, /older/);
+  });
+  test('its folder is never taken for a student', async () => {
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => (url.endsWith('/folders') ? json({ id: 'x' }) : json({ entries: [{ type: 'folder', id: '1', name: 'Bola' }, { type: 'folder', id: '2', name: box.BETWEEN }, { type: 'folder', id: '3', name: box.ASKED }] }))) as typeof fetch;
+    try { assert.deepEqual((await box.studentFolders()).map((f) => f.name), ['Bola']); } finally { globalThis.fetch = real; }
+  });
+  test('nothing is written for a single fault, or for a visitor', async () => {
+    const b = shelves(good);
+    try { assert.equal(await between.work({ ...s(), findings: [two[0]] }), undefined); assert.equal(await between.work({ ...s(), guest: true }), undefined); assert.deepEqual(b.order, []); } finally { b.close(); }
+  });
+});

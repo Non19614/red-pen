@@ -32,6 +32,16 @@ const root = async () => folder(await need(), 'Red Pen', '0');
 /** The teacher's own folder, for what they asked for. It is not a student. */
 export const ASKED = 'What I asked for';
 export const askedFolder = async () => folder(await need(), ASKED, await root());
+/** Where the tester and the note-writer leave files for each other. For the teacher's eyes: it is not shared with students. */
+export const BETWEEN = 'Between the agents';
+export const betweenFolder = async () => folder(await need(), BETWEEN, await root());
+/** A file in a folder, found by its name and read from Box. */
+export async function readFrom(parent: string, name: string): Promise<string> {
+  const plain = name.replace(/[\\/:*?"<>|]+/g, ' ');
+  const f = (await items(parent)).find((e) => e.type === 'file' && e.name === plain);
+  if (!f) throw new Error(`"${plain}" is not in Box`);
+  return new TextDecoder().decode(await fetchFile(f.id));
+}
 /** The assignments, newest first. Text, PDF and Word files: `words.ts` reads them. */
 export const briefs = async (): Promise<{ id: string; name: string }[]> => (await items(await askedFolder())).filter((e) => e.type === 'file' && READS.test(e.name)).sort((a, b) => (b.modified_at ?? '').localeCompare(a.modified_at ?? '')).map(({ id, name }) => ({ id, name }));
 /** Saves the teacher's own summary at the top of the Red Pen folder. */
@@ -52,7 +62,7 @@ export async function keepInRoot(name: string, data: Uint8Array): Promise<string
   return createHash('sha1').update(data).digest('hex');
 }
 export const leaveLesson = async (text: string): Promise<string> => leaveNote(await root(), 'Next lesson.txt', text);
-export const studentFolders = async (): Promise<{ id: string; name: string }[]> => (await items(await root())).filter((e) => e.type === 'folder' && e.name !== ASKED).map(({ id, name }) => ({ id, name }));
+export const studentFolders = async (): Promise<{ id: string; name: string }[]> => (await items(await root())).filter((e) => e.type === 'folder' && e.name !== ASKED && e.name !== BETWEEN).map(({ id, name }) => ({ id, name }));
 export const zips = async (id: string): Promise<Item[]> => (await items(id)).filter((e) => e.type === 'file' && /\.zip$/i.test(e.name) && /^[0-9a-f]{40}$/.test(e.sha1)).map((e) => ({ id: e.id, name: e.name, sha: e.sha1, at: e.modified_at }));
 export async function fetchFile(id: string): Promise<Uint8Array> {
   const r = await fetch(`${await need()}/2.0/files/${id}/content`, { signal: AbortSignal.timeout(120_000) });

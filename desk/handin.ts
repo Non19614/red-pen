@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { saw } from './between.js';
 import * as box from './box.js';
 import { DATA, all, note, save, slug } from './store.js';
 import { studentKey } from './access.js';
@@ -77,6 +78,7 @@ export function letter(raw: Submission, link?: string): string {
   const left = s.findings.filter((f) => f.status !== 'fixed' && !f.notAProblem);
   const fixed = s.findings.filter((f) => f.status === 'fixed');
   const lines = [`Hello ${s.student},`, ''];
+  if (s.box?.opening?.words && s.box.opening.state === saw(s).state) lines.push(s.box.opening.words, '');
   if (!s.findings.length) lines.push(s.unfilmed.length ? 'I tried your project. I was not sure about something, so please ask your teacher.' : 'I tried your project and saw nothing wrong. That does not mean it is perfect, so keep testing it yourself.');
   if (fixed.length) lines.push(fixed.length === 1 ? 'Fixed since last time:' : `${fixed.length} things are fixed since last time:`, ...fixed.map((f) => `  ✓ ${f.expected}`), '');
   if (s.findings.length && !left.length && !fixed.length) lines.push('Your teacher looked at what I found. There is nothing you must change.');
