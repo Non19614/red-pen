@@ -2,7 +2,7 @@
 
 **Red Pen uses every student's project until it breaks, then gives the teacher a short clip of the problem and a note to send back.**
 
-[**Watch the demo (1 min 36 s)**](docs/red-pen-demo.mp4) or [**open the live page**](https://red-pen-desk-caope.sprites.app) (no sign-in).
+[**Watch the demo (1 min 54 s)**](docs/red-pen-demo.mp4) or [**open the live page**](https://red-pen-desk-caope.sprites.app) (no sign-in).
 
 [![A student's calculator on the right shows 35 after 1 + 2 = and 5. On the left: what should happen, where in the code, a hint, and a question to ask the student](docs/pictures/problem.jpg)](https://red-pen-desk-caope.sprites.app)
 
