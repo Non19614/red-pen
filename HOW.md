@@ -28,11 +28,12 @@ What went wrong along the way is written down too: [the first check of its memor
    runs student code, has no keys, wiped before the next student
 ```
 
-**Two Sprites.** Student code is code from a stranger, and some of it is broken. It never runs on the computer that can use my accounts.
+**Three Sprites.** Student code is code from a stranger, and some of it is broken. It never runs on the computer that can use my accounts.
 
 - `red-pen-desk` reads the code, decides what to try, and judges what happened. It reaches OpenRouter, Pinecone and Box through Sprites connectors, so no key is stored on it.
 - `red-pen-lab` has a real browser. It has no connectors, and it can only reach package stores and a few addresses that serve web libraries. After each student it is put back to a clean checkpoint.
-- Four grants, all in one direction: the desk may ask the lab to use a project, wipe it, copy it, and delete the copy. Nothing goes the other way.
+- `red-pen-twin` is a second lab, the same as the first, for **Before and after**. It sleeps the rest of the time.
+- Three grants, all in one direction: the desk may ask a lab to use a project, wipe it, and stop it. It can't copy or delete one. Nothing goes the other way.
 
 ### Built on Sprites 2
 
@@ -42,10 +43,10 @@ What went wrong along the way is written down too: [the first check of its memor
 | A grant to restore another Sprite | The desk puts the lab back to its clean checkpoint before the next student's code runs. The lab can't do the same to the desk |
 | Checkpoints | Each deploy saves a new clean copy of the lab, and checks that a wipe really removes a leftover file |
 | Network policy | Allows package stores and web library addresses, and nothing else |
-| Forking | For **Before and after**, the desk copies the clean lab, runs one version on each, and deletes the copy. Both computers start out identical, so the student's change is the only difference |
+| Forking | For **Before and after**, the second lab was forked from the clean first one, and one version runs on each. Both computers start out identical, so the student's change is the only difference |
 | Connectors | Only the desk has them, so no key is stored on either Sprite |
 
-Before building on forking we tested it on our own Sprites, with the pass marks written first: [PASS-FORK.md](results/PASS-FORK.md).
+Before building on forking we tested it on our own Sprites, with the pass marks written first: [PASS-FORK.md](results/PASS-FORK.md). At first the desk made a copy for each run and deleted it. Why it no longer does: [PASS-SECOND-LAB.md](results/PASS-SECOND-LAB.md).
 
 **Next step, not built yet:** with more Sprites, each student would get their own copy of the lab, so a whole class could be marked at once. Today it's one project at a time.
 
@@ -60,6 +61,12 @@ Before building on forking we tested it on our own Sprites, with the pass marks 
 **Students explain their own code out loud.** For each problem, Red Pen has one question about that student's code. If they hand in through Box, Red Pen puts their own link in the note it leaves them, so nobody has to send it. For the others I copy it. They hear the question, and answer by speaking. Deepgram turns it into words, and is told which names from their code to expect. AI then checks the idea, never the English. If the main step is missing, it asks one more question. The answer goes into "Who to see first.txt" in my Box by itself. I see "Explained it", "Explained part of it" or "Not yet", with the student's own words. There is no grade. A student who can't speak or has no microphone can type, and the problem can be read out to them.
 
 I tested it first with 10 answers I wrote: 5 right, one of them in Pidgin, and 5 bad, one of them asking for full marks. All 5 right ones were called explained, and none of the bad ones ([PASS-SPOKEN.md](results/PASS-SPOKEN.md)). Computer voices spoke them. Then I tried it with my own voice. At first it was too hard on a half answer, so I fixed that and added my words to the test. My full answer was heard word for word. I haven't tried it with a class yet. Run it again with `./spoken-test.sh`. On the page, press **Try answering it**. You don't need a code.
+
+**The agents tell each other what they learn.** The tester, the listener and the planner each pin short messages in a slice of their own, in a second Pinecone index, `red-pen-board`. No student is named in them. Before the tester asks a student a question, it searches the other two slices at the same moment. The code is in [board.ts](desk/board.ts).
+
+**Two agents work from one folder in Box.** The tester writes what it saw, the note-writer reads that from Box and writes a draft, and the tester reads the draft back and says "good" or refuses it. A refused draft never reaches a student ([PASS-BETWEEN.md](results/PASS-BETWEEN.md)).
+
+**It sleeps between jobs.** The desk falls asleep after a minute with nothing to do. Its own schedule, a visit to the page, or a push on GitHub wakes it. While it works it holds a keep-awake lease, and gives it back at the end. **Why did I wake up?** on the page is its diary. What a Sprite really does when it sleeps is measured in [PASS-SLEEP.md](results/PASS-SLEEP.md).
 
 **It works while nobody is watching.** Every 5 minutes it looks in Box and on GitHub for new work. In one night it looked 130 times, 125 of them while nobody had the page open ([PASS-ALONE.md](results/PASS-ALONE.md)). The page shows the count for the last 24 hours.
 

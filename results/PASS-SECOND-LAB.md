@@ -11,3 +11,17 @@ Written before the run, 1 January 2027. `./deploy.sh` runs it, and so does `./se
 - **S5** Both labs are still there.
 
 If one of them fails, the desk gets its old permissions back and LIMITS.md stays as it is.
+
+## Run of 1 January 2027: S1 to S5 PASSED
+
+| | What happened |
+|---|---|
+| S1 | The desk asked for a copy of the lab. Fly: `Forbidden` (403) |
+| S2 | The second lab was made, and the permission was taken away again. It answers the desk, opens no ordinary website, can still install packages, and has no connector |
+| S3 | The file on its disk and the mark in its memory were both gone after the wipe, and it answered again |
+| S4 | The desk tried to delete it. Fly: `Forbidden` (403), and it was still there |
+| S5 | Both labs were there, and answered |
+
+What the desk may still do to a lab: use it, wipe it, and stop it. Nothing else.
+
+Then **Before and after** was pressed twice on the live page, by a visitor with no code. Both runs finished, in 51 and 57 seconds. The second lab was ready in 12 seconds the first time and in 5 the second.

@@ -24,9 +24,9 @@
 
 **The 60 answers were not written by students.** Claude wrote them, and the pass marks, before the run. They went in as text, so they say nothing about how well a voice is heard.
 
-**The desk is trusted.** It may wipe, stop and copy the lab, and delete the copy. Fly gives that permission by label, and the lab has the same label as its copy, so the permission would also allow the desk to delete the lab. Red Pen's code only ever deletes `red-pen-twin`, and a test checks that.
+**The desk may still wipe and stop the labs.** That is its job. It can't copy or delete one: it tried, and Fly refused ([PASS-SECOND-LAB.md](results/PASS-SECOND-LAB.md)). If somebody took over the desk, they could spoil a run or keep the labs busy, and they could use my accounts through the connectors, as the desk does. They would find no key.
 
-**"Before and after" needs two versions** and room for a third Sprite. It shows the clicks that broke the first version. It does not check that the new version broke nothing else.
+**"Before and after" needs two versions** and a second lab, which is a third Sprite. On Fly's Free plan that is all the room there is. It shows the clicks that broke the first version. It does not check that the new version broke nothing else.
 
 **One project at a time.** Marking took between 24 seconds and 7 minutes for each project so far.
 
