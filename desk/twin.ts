@@ -1,6 +1,8 @@
 // The twin: a copy of the clean lab, made for one run and deleted afterwards. Fly checks two grants (sprite.fork and sprite.destroy).
 // There is no token on this computer.
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { answers } from './lab.js';
 
 export const TWIN = 'red-pen-twin';
@@ -8,6 +10,13 @@ const LAB = 'red-pen-lab';
 const CHECKPOINT = (process.env.LAB_RESET ?? '').split(' ').at(-1) ?? ''; // the clean copy of the lab, such as v20
 export const TWIN_URL = process.env.TWIN_URL ?? `http://lab--${TWIN}.sprite.internal`;
 const PAUSE = Number(process.env.TWIN_PAUSE ?? 5) * 1000;
+/** The copy's own label. With it, the desk may delete the copy and never the lab. twin-label.sh writes it once Fly has passed its test. */
+function label(): { labels?: string[] } {
+  try {
+    const name = (process.env.TWIN_LABEL ?? readFileSync(path.join(import.meta.dirname, '../twin-label.txt'), 'utf8')).trim();
+    return name ? { labels: [name] } : {};
+  } catch { return {}; }
+}
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** Asks this Sprite's own control door to do something to another Sprite. */
@@ -34,7 +43,7 @@ export async function makeTwin(): Promise<number> {
   await removeTwin(); // left over from a run that was cut off
   const start = Date.now();
   for (let i = 1; ; i++) {
-    const r = await control(LAB, 'fork', { id: CHECKPOINT, new_sprite_name: TWIN });
+    const r = await control(LAB, 'fork', { id: CHECKPOINT, new_sprite_name: TWIN, ...label() });
     if (r.status < 300 && !r.text.includes('"error"')) break;
     console.error(`Copying the lab failed, try ${i}: ${r.status} ${r.text.slice(0, 300)}`);
     // A deleted Sprite takes a moment to be really gone, and Fly may be busy with the lab. A refusal will not change by waiting.

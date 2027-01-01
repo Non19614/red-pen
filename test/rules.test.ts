@@ -260,8 +260,8 @@ describe('after a student sends a new version', () => {
 
 describe('before and after, on two identical labs', () => {
   // Fly's control door, played by a stand-in. It writes down everything it is asked to do.
-  let door: string[] = []; let answers: number[] = [];
-  const fly = http.createServer((q, r) => { q.resume().on('end', () => { door.push(q.url!); const status = q.url!.endsWith('/fork') ? answers.shift() ?? 200 : 200; r.writeHead(status).end('{}'); }); }).listen(process.env.API_SOCK);
+  let door: string[] = []; let answers: number[] = []; let forked = '';
+  const fly = http.createServer((q, r) => { let body = ''; q.on('data', (b) => { body += b; }).on('end', () => { door.push(q.url!); if (q.url!.endsWith('/fork')) forked = body; const status = q.url!.endsWith('/fork') ? answers.shift() ?? 200 : 200; r.writeHead(status).end('{}'); }); }).listen(process.env.API_SOCK);
   after(() => fly.close());
   const OLD = '1'.repeat(40); const NEW = '2'.repeat(40);
   const ran: string[] = [];
@@ -287,6 +287,12 @@ describe('before and after, on two identical labs', () => {
     assert.deepEqual(asked.filter((a) => a.url.startsWith('http://files/')).map((a) => a.url.slice(-40)), [OLD, NEW]);
   });
   test('deletes the copy afterwards, and never anything else', async () => { await go(); assert.equal(door.at(-1), '/v1/sprites/red-pen-twin/control/destroy'); assert.ok(door.filter((u) => u.endsWith('destroy')).every((u) => u.includes('/red-pen-twin/'))); });
+  test('gives the copy a label of its own once Fly has passed the test, so it can be deleted and the lab cannot', async () => {
+    await go(); assert.deepEqual(JSON.parse(forked), { id: 'v20', new_sprite_name: 'red-pen-twin' });
+    process.env.TWIN_LABEL = 'redpen-twin';
+    try { await go(); } finally { delete process.env.TWIN_LABEL; }
+    assert.deepEqual(JSON.parse(forked), { id: 'v20', new_sprite_name: 'red-pen-twin', labels: ['redpen-twin'] });
+  });
   test('deletes the copy even when a run fails', async () => { const t = await go({ twinBreaks: true }); assert.equal(t.state, 'failed'); assert.equal(door.at(-1), '/v1/sprites/red-pen-twin/control/destroy'); });
   test('waits and tries again when Fly has no room yet', async () => { const t = await go({ forks: [402, 409] }); assert.equal(t.state, 'done'); assert.equal(door.filter((u) => u.endsWith('fork')).length, 3); });
   test('stops with a plain message when Fly refuses', async () => { const t = await go({ forks: [403] }); assert.match(t.why!, /could not make a second lab/); assert.equal(door.filter((u) => u.endsWith('fork')).length, 1); });

@@ -23,9 +23,8 @@ v=$(f checkpoint create -o "$ORG" -s red-pen-lab --comment "clean lab" --json | 
 echo "OK    saved as $v"
 f grants create -o "$ORG" redpen-desk-cleans-lab --service sprite.restore --source-label redpen-desk --target-label redpen-lab --description 'The desk may put the lab back to its clean copy' || echo "(permission already there)"
 
-# For "before and after": the desk may copy the lab, and delete the copy. The code only ever deletes red-pen-twin.
+# For "before and after": the desk may copy the lab, and delete the copy. twin-label.sh makes sure that it can delete nothing else.
 f grants create -o "$ORG" redpen-desk-copies-lab --service sprite.fork --source-label redpen-desk --target-label redpen-lab --description 'The desk may copy the clean lab' || echo "(permission already there)"
-f grants create -o "$ORG" redpen-desk-deletes-copy --service sprite.destroy --source-label redpen-desk --target-label redpen-lab --description 'The desk may delete the copy' || echo "(permission already there)"
 
 f grants create -o "$ORG" redpen-desk-stops-lab --service sprite.stop --source-label redpen-desk --target-label redpen-lab --description 'The desk may stop the lab cold, so nothing stays in its memory' || echo "(permission already there)"
 
@@ -38,5 +37,6 @@ echo "== Can the desk stop the lab cold, and does it come back when it is called
 on red-pen-lab 'echo mark > /dev/shm/left-in-memory.txt; echo "a mark is in the memory of the lab"'
 on red-pen-desk 'rm -f ~/redpen/lab-cold.txt; sprite-env sprite stop red-pen-lab --cold >/dev/null && for i in $(seq 40); do curl -fsS -m 10 http://lab--red-pen-lab.sprite.internal/health >/dev/null 2>&1 && ok=1 && break; sleep 1; done; [ "$ok" = 1 ] && echo "sprite-env sprite stop red-pen-lab --cold" > ~/redpen/lab-cold.txt && echo "OK    stopped cold, and it answered the desk again" || echo "FAIL  the lab did not come back after a cold stop, so the desk will not use it"'
 on red-pen-lab '[ -e /dev/shm/left-in-memory.txt ] && echo "FAIL  the mark is still in memory" || echo "OK    the mark in memory is gone"'
+./twin-label.sh "$v"
 f stop -o "$ORG" red-pen-desk >/dev/null 2>&1 || true; f stop -o "$ORG" red-pen-lab >/dev/null 2>&1 || true
 echo; echo "Finished. Copy everything above and send it to Claude."
