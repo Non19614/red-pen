@@ -5,12 +5,15 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import path from 'node:path';
 import { enoughFor, giveBack, isStudent, judgeLeft, studentKey, takeJudgeUse, visitor, whoIs, type Who } from './access.js';
 import { LIMIT, spent } from './ai.js';
+import { heldAwake, lease } from './awake.js';
 import { sharedMistakes } from './class.js';
+import { did, diaryFor, justWoke, tick, woke } from './diary.js';
 import { drill, lastDrill, saveDrill } from './drill.js';
 import { latest as newestOnGitHub, readLink } from './github.js';
 import { answer, isOn, lookInBox, toExplain } from './handin.js';
 import { lastDay, looked, pageUsed } from './looks.js';
 import { boxView, lookAtBox } from './box-view.js';
+import { fromGitHub, hooksOn, pushed } from './hook.js';
 import * as lesson from './lesson.js';
 import { mark } from './mark.js';
 import * as register from './register.js';
@@ -42,12 +45,17 @@ function queue(id: string): void {
 async function work(): Promise<void> {
   if (working) return;
   working = true;
-  for (let id = waiting.shift(); id; id = waiting.shift()) {
-    if (id === DRILL) { await drill(); continue; }
-    const [submission, finding, both] = id.split('/');
-    const s = load(submission);
-    if (s) await (both ? together(s, finding) : finding ? replay(s, finding) : handle(s));
-  }
+  // Nobody has to have the page open: the lease keeps this Sprite awake until the last project is done.
+  await heldAwake(async () => {
+    for (let id = waiting.shift(); id; id = waiting.shift()) {
+      if (id === DRILL) { await drill(); did('Let a cheating project try to get out'); continue; }
+      const [submission, finding, both] = id.split('/');
+      const s = load(submission);
+      if (!s) continue;
+      await (both ? together(s, finding) : finding ? replay(s, finding) : handle(s));
+      did(both ? `Ran ${s.student}'s old and new version side by side` : finding ? `Did the clicks of one of ${s.student}'s problems again` : s.state === 'done' ? `Marked ${s.student}'s project: ${s.findings.filter((f) => f.status !== 'fixed').length} to fix, ${s.findings.filter((f) => f.status === 'fixed').length} fixed` : `Could not finish ${s.student}'s project`);
+    }
+  });
   working = false;
 }
 /** Which judge sent a project, until it is done. Not kept with the project, because everybody can read that. */
@@ -117,7 +125,10 @@ async function tellTeacher(withRegister = false): Promise<void> {
   const text = inWords(teacherReport());
   await box.leaveReport(text).then(() => { told = text; return lookAtBox(); }, (e: Error) => console.log(`   Could not save the report in Box: ${e.message}`));
 }
-async function watch(): Promise<void> {
+async function watch(why: 'clock' | 'start' | 'box' = 'clock'): Promise<void> {
+  // A knock ends the sleep, and every clock here runs on at the same moment: let the knock say first who it was.
+  if (why === 'clock' && justWoke()) await new Promise((done) => setTimeout(done, 2000));
+  woke(why);
   watchedAt = new Date().toISOString();
   looked();
   await look().catch((e: Error) => console.log(`   Could not look in Box: ${e.message}`));
@@ -227,6 +238,13 @@ async function read(req: IncomingMessage): Promise<Record<string, unknown>> {
   for await (const c of req) { t += c; if (t.length > 5000) throw new Error('Too long'); }
   return JSON.parse(t || '{}');
 }
+/** A knock from another computer, as it was sent: its signature is over these bytes. */
+async function readRaw(req: IncomingMessage, most: number): Promise<Buffer> {
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) { parts.push(c as Buffer); size += (c as Buffer).length; if (size > most) throw new Error('Too long'); }
+  return Buffer.concat(parts);
+}
 /** A recording from the student's browser: about 90 seconds at most. */
 async function readSound(req: IncomingMessage): Promise<Uint8Array> {
   const parts: Buffer[] = [];
@@ -237,7 +255,22 @@ async function readSound(req: IncomingMessage): Promise<Uint8Array> {
 createServer(async (req, res) => {
   try {
     const at = decodeURIComponent(new URL(req.url ?? '/', 'http://desk').pathname);
-    if (at !== '/health') pageUsed();
+    if (req.method === 'POST' && at === '/hook/github') {
+      const body = await readRaw(req, 2_000_000);
+      if (!hooksOn() || !fromGitHub(body, String(req.headers['x-hub-signature-256'] ?? ''))) return void json(res, 403, { error: 'This knock is not signed by GitHub.' });
+      woke('github');
+      if (req.headers['x-github-event'] !== 'push') return void json(res, 200, { ok: true });
+      const about = pushed(JSON.parse(body.toString('utf8')), all());
+      json(res, 202, { found: about.length }); // GitHub waits 10 seconds at most
+      for (const s of about) {
+        const sha = await latest(s).catch(() => s.sha);
+        if (sha === s.sha || s.state === 'marking' || s.state === 'waiting') continue;
+        did(`GitHub said ${s.student} pushed a new version`);
+        again(s);
+      }
+      return;
+    }
+    if (at !== '/health') { pageUsed(); woke('page'); }
     const talk = at.match(/^\/api\/submissions\/([\w-]+)\/talk\/([\w-]+)$/);
     if (req.method === 'POST' && talk) {
       const s = load(talk[1]);
@@ -294,6 +327,7 @@ createServer(async (req, res) => {
     if (at === '/api/drill') return void json(res, 200, lastDrill() ?? null);
     if (at === '/api/box') return void json(res, 200, { on: isOn(), talk: await canTalk() });
     if (at === '/api/report') return void json(res, 200, teacherReport());
+    if (at === '/api/diary') return void json(res, 200, { ...diaryFor(), lease });
     if (at === '/api/lesson') return void json(res, 200, lesson.lastLesson() ?? null);
     if (at === '/api/box-view') { const v = boxView(); return void json(res, 200, v ? { ...v, register: register.rows(all().map(withTalks), {}).problems.map((r) => r.slice(0, 5)) } : null); }
     if (at === '/api/class') return void json(res, 200, sharedMistakes(all().map(withTalks)));
@@ -329,4 +363,5 @@ for (const s of all()) {
 }
 if (['waiting', 'running'].includes(lastDrill()?.state ?? '')) queue(DRILL);
 setInterval(() => void watch(), WATCH_MINUTES * 60_000);
-void watch(); // and once now, because this computer may have been asleep
+setInterval(tick, 10_000);
+void watch('start'); // and once now, because this computer may have been asleep

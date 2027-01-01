@@ -1,6 +1,6 @@
 // The rules Red Pen must never break, checked one by one. No browser, no keys, no AI, no cost: every address is answered here.
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
@@ -27,6 +27,8 @@ const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { sta
 /** An answer from the AI, streamed as OpenRouter does. */
 const says = (value: unknown, cost?: number) => new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: typeof value === 'string' ? value : JSON.stringify(value) } }] })}\n\ndata: ${JSON.stringify({ choices: [], ...(cost === undefined ? {} : { usage: { cost } }) })}\n\ndata: [DONE]\n`);
 
+const diary = await import('../desk/diary.js');
+const hook = await import('../desk/hook.js');
 const github = await import('../desk/github.js');
 const store = await import('../desk/store.js');
 const access = await import('../desk/access.js');
@@ -558,5 +560,62 @@ describe('doors that must stay shut', () => {
     const { execFileSync } = await import('node:child_process');
     const out = execFileSync(process.execPath, ['--import', 'tsx', '-e', "import('./access.ts').then((a)=>console.log(JSON.stringify([a.whoIs('')??null,a.whoIs('x')??null,a.isStudent('s',a.studentKey('s'))])))"], { cwd: new URL('../desk', import.meta.url), env: { ...process.env, TEACHER_CODE: '', JUDGE_CODE: '' } });
     assert.deepEqual(JSON.parse(out.toString()), [null, null, false]);
+  });
+});
+
+describe('waking up for work', () => {
+  const key = 'a-secret-of-more-than-20-letters';
+  const push = (more: object = {}) => JSON.stringify({ ref: 'refs/heads/main', repository: { full_name: 'Ada/Counter-App', default_branch: 'main' }, ...more });
+  const sign = (body: string, k = key) => `sha256=${createHmac('sha256', k).update(body).digest('hex')}`;
+  const believes = (body: string, signature: string, secret = key) => hook.fromGitHub(Buffer.from(body), signature, secret);
+  test('believes a knock that GitHub signed', () => assert.ok(believes(push(), sign(push()))));
+  test('does not believe one with another secret, a changed body, or no signature', () => {
+    assert.ok(!believes(push(), sign(push(), 'another-secret-of-20-letters')));
+    assert.ok(!believes(push({ ref: 'refs/heads/other' }), sign(push())));
+    assert.ok(!believes(push(), ''));
+    assert.ok(!believes(push(), 'sha256=zz'));
+  });
+  test('believes nobody when no secret is set, or a short one', () => { assert.ok(!believes(push(), sign(push(), ''), '')); assert.ok(!believes(push(), sign(push(), 'short'), 'short')); assert.ok(!hook.hooksOn()); });
+  test('finds the work a push is about, and no other', () => {
+    const mine = work();
+    const others = [work({ id: 's2', repo: 'bola/counter-app' }), work({ id: 's3', guest: true }), work({ id: 's4', ref: 'dev' }), work({ id: 's5', box: { folder: '1', project: 'x', sha: SEEN } as Submission['box'] })];
+    assert.deepEqual(hook.pushed(JSON.parse(push()), [mine, ...others]).map((s) => s.id), ['s1']);
+    assert.deepEqual(hook.pushed(JSON.parse(push({ ref: 'refs/heads/dev' })), [mine, ...others]).map((s) => s.id), ['s4']);
+    assert.deepEqual(hook.pushed(JSON.parse(push({ ref: 'refs/tags/v1' })), [mine]), []);
+    assert.deepEqual(hook.pushed(JSON.parse(push({ deleted: true })), [mine]), []);
+    assert.deepEqual(hook.pushed({}, [mine]), []);
+  });
+  test('the diary knows who ended a sleep, how long it was, and what came of it', () => {
+    diary.startAgain();
+    const t = Date.now();
+    assert.ok(diary.woke('start', t), 'a new process is a line of its own');
+    for (let s = 10; s <= 60; s += 10) diary.tick(t + s * 1000);
+    assert.ok(!diary.woke('page', t + 65_000), 'it was awake, so this is no wake');
+    assert.ok(!diary.justWoke(t + 70_000));
+    diary.tick(t + 665_000); // frozen for ten minutes, and this clock runs on first
+    assert.ok(diary.justWoke(t + 665_000));
+    assert.ok(diary.woke('github', t + 665_100));
+    diary.did('GitHub said Ada pushed a new version');
+    diary.did('GitHub said Ada pushed a new version');
+    const [last, first] = diary.diaryFor(t + 666_000).wakes;
+    assert.equal(last.why, 'github'); assert.equal(last.slept, 600); assert.equal(last.cold, false); assert.deepEqual(last.did, ['GitHub said Ada pushed a new version']);
+    assert.equal(first.why, 'start'); assert.equal(first.cold, true);
+    assert.deepEqual(diary.diaryFor(t + 666_000).day, { times: 2, slept: 600, start: 1, github: 1 });
+  });
+  test('the lease is taken before the work, again while it lasts, and not after it', async () => {
+    const book = path.join(DIR, 'leases.txt');
+    const script = path.join(DIR, 'lease.sh');
+    writeFileSync(script, `echo taken >> ${book}\n`);
+    Object.assign(process.env, { KEEP_AWAKE: `bash ${script}`, KEEP_AWAKE_EVERY: '0.1' });
+    const awake = await import('../desk/awake.js');
+    const count = () => readFileSync(book, 'utf8').trim().split('\n').length;
+    let atStart = 0;
+    await assert.rejects(awake.heldAwake(async () => { atStart = count(); await new Promise((done) => setTimeout(done, 450)); throw new Error('the work failed'); }), /the work failed/);
+    assert.equal(atStart, 1);
+    await new Promise((done) => setTimeout(done, 100));
+    const after = count();
+    assert.ok(after >= 3, `taken ${after} times`);
+    await new Promise((done) => setTimeout(done, 300));
+    assert.equal(count(), after, 'nothing holds it awake once the work is over');
   });
 });
