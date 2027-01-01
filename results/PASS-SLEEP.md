@@ -8,3 +8,24 @@ Written before the run, 1 January 2027. Run it with `./sleep-test.sh`. It makes 
 - **W1** How long it takes until a command has run: awake, after a warm stop, and after a cold stop. No pass mark, only the numbers.
 
 If L1 finishes without a lease, the README does not say that the lease is needed.
+
+## First run, 1 January 2027
+
+| | Result |
+|---|---|
+| L1, no lease | 12 of 90 lines, 110 seconds later. **PASSED**: it does not finish while nobody is there |
+| L2, with a lease | **FAILED**: 166 lines, and only 90 were possible. The first job was still writing into the same file, so the count says nothing |
+| C1, after a warm stop | The file on disk stays. The file in memory and the program are gone |
+| C1, after a cold stop | The same |
+| C1, after the clean copy and a cold stop | All three are gone. **PASSED** |
+
+W1, until a command sent from my Mac has run, the mean of five. About 2 seconds of each is the way there and back:
+
+| Awake | After a warm stop | After a cold stop |
+|---|---|---|
+| 1.97 s | 2.71 s | 3.57 s |
+
+## Written before the second run
+
+- **L2** again, and each job writes into a file of its own: 90 of 90 lines.
+- **L3** The first job was alive after the sleep, so a Sprite that falls asleep by itself seems to hold its programs still, and not to end them as a stop does. If so, the job finishes after the wake, with a gap as long as the sleep between two of its lines.
