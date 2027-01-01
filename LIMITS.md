@@ -18,7 +18,13 @@
 
 **Wiping depends on Sprites.** Red Pen puts the lab back to a saved copy. If that fails, it stops instead of carrying on with a dirty lab.
 
-**The desk is trusted.** It may copy the lab and delete the copy. Fly gives that permission by label, and the lab has the same label as its copy, so the permission would also allow the desk to delete the lab. Red Pen's code only ever deletes `red-pen-twin`, and a test checks that.
+**Not every wake has been seen yet.** The schedule and a page visit have woken the real desk. A push on GitHub can wake it too, if the student's project has a webhook, but that has only been tried in tests. The same goes for the lease while it marks: it was measured on a test Sprite, and the real desk has marked nothing since it got one. The schedule finds new work on GitHub within 5 minutes in any case.
+
+**The two agents in Box are new.** They ran on one real project so far. The tester's check of a draft is a set of rules and not AI: it knows the names in the code and what it saw, and a draft could still give a hint away in plain words.
+
+**The 60 answers were not written by students.** Claude wrote them, and the pass marks, before the run. They went in as text, so they say nothing about how well a voice is heard.
+
+**The desk is trusted.** It may wipe, stop and copy the lab, and delete the copy. Fly gives that permission by label, and the lab has the same label as its copy, so the permission would also allow the desk to delete the lab. Red Pen's code only ever deletes `red-pen-twin`, and a test checks that.
 
 **"Before and after" needs two versions** and room for a third Sprite. It shows the clicks that broke the first version. It does not check that the new version broke nothing else.
 
