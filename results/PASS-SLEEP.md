@@ -29,3 +29,13 @@ W1, until a command sent from my Mac has run, the mean of five. About 2 seconds 
 
 - **L2** again, and each job writes into a file of its own: 90 of 90 lines.
 - **L3** The first job was alive after the sleep, so a Sprite that falls asleep by itself seems to hold its programs still, and not to end them as a stop does. If so, the job finishes after the wake, with a gap as long as the sleep between two of its lines.
+
+## Second run, 1 January 2027: L1, L2 and L3 PASSED
+
+| | Result |
+|---|---|
+| L1, no lease | 12 of 90 lines, 110 seconds later |
+| L2, with a lease | **90 of 90 lines** |
+| L3, the first job after the wake | It finished, 90 of 90, with a gap of **104 seconds** between two of its lines |
+
+So a Sprite that falls asleep by itself holds its programs still, and they carry on where they were at the next wake. A Sprite that is told to stop ends them, warm or cold (C1). Work that nobody waits for is late without a lease, and not lost.
