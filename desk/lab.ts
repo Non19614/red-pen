@@ -26,10 +26,12 @@ async function ask<T>(base: string, path: string, body: unknown): Promise<T> {
   if (j.error) throw new Error(`The lab could not do it: ${j.error}`);
   return j;
 }
+/** Has the lab run anything since it was last wiped? Until we know better, yes. */
+export const state = { used: true };
 /** A lab, at its private address. There is one, and for "before and after" also a copy of it. */
 export const labAt = (base: string) => ({
-  open: (tar: Uint8Array) => ask<Opened>(base, '/project', tar),
-  use: (id: string, steps: Step[], seed = 1, fakes: Fake[] = [], film?: Film) => ask<Use>(base, '/use', { id, steps, seed, fakes, film }),
+  open: (tar: Uint8Array) => { if (base === LAB) state.used = true; return ask<Opened>(base, '/project', tar); },
+  use: (id: string, steps: Step[], seed = 1, fakes: Fake[] = [], film?: Film) => { if (base === LAB) state.used = true; return ask<Use>(base, '/use', { id, steps, seed, fakes, film }); },
   clip: async (name: string): Promise<Uint8Array | undefined> => {
     const r = await fetch(`${base}/clip/${name}`, { headers: NEW });
     return r.ok ? new Uint8Array(await r.arrayBuffer()) : undefined;

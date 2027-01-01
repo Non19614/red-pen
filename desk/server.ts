@@ -13,7 +13,7 @@ import { latest as newestOnGitHub, readLink } from './github.js';
 import { answer, isOn, lookInBox, toExplain } from './handin.js';
 import { lastDay, looked, pageUsed } from './looks.js';
 import { boxView, lookAtBox } from './box-view.js';
-import { fromGitHub, hooksOn, pushed } from './hook.js';
+import { fromGitHub, fromSchedule, hooksOn, pushed } from './hook.js';
 import * as lesson from './lesson.js';
 import { mark } from './mark.js';
 import * as register from './register.js';
@@ -91,6 +91,8 @@ async function handle(s: Submission): Promise<void> {
     if (judge && spent() === paid) giveBack(judge);
   }
   sentBy.delete(s.id);
+  // And wiped again at once, so nothing of this student waits there for the next one.
+  await cleanLab().catch((e: Error) => note(s, `The lab was not wiped afterwards: ${e.message}`));
 }
 /** Looks for zips in Box. Two looks never run at once, and a second one within 15 seconds gets the first one's answer. */
 let looking: Promise<number> | undefined;
@@ -125,9 +127,15 @@ async function tellTeacher(withRegister = false): Promise<void> {
   const text = inWords(teacherReport());
   await box.leaveReport(text).then(() => { told = text; return lookAtBox(); }, (e: Error) => console.log(`   Could not save the report in Box: ${e.message}`));
 }
-async function watch(why: 'clock' | 'start' | 'box' = 'clock'): Promise<void> {
+/** Two rounds never run at once: the clock in here and the schedule outside may ask at the same moment. */
+let going: Promise<void> | undefined;
+function round(why: 'clock' | 'start'): Promise<void> {
+  going ??= watch(why).finally(() => { going = undefined; });
+  return going;
+}
+async function watch(why: 'clock' | 'start'): Promise<void> {
   // A knock ends the sleep, and every clock here runs on at the same moment: let the knock say first who it was.
-  if (why === 'clock' && justWoke()) await new Promise((done) => setTimeout(done, 2000));
+  if (justWoke()) await new Promise((done) => setTimeout(done, 3000));
   woke(why);
   watchedAt = new Date().toISOString();
   looked();
@@ -270,6 +278,11 @@ createServer(async (req, res) => {
       }
       return;
     }
+    if (req.method === 'POST' && at === '/hook/round') {
+      if (!fromSchedule(String(req.headers['x-round'] ?? ''))) return void json(res, 403, { error: 'Only the schedule on this computer can ask for this.' });
+      await round('clock');
+      return void json(res, 200, { ok: true });
+    }
     if (at !== '/health') { pageUsed(); woke('page'); }
     const talk = at.match(/^\/api\/submissions\/([\w-]+)\/talk\/([\w-]+)$/);
     if (req.method === 'POST' && talk) {
@@ -362,6 +375,6 @@ for (const s of all()) {
   for (const f of s.findings) if (f.together?.state === 'waiting' || f.together?.state === 'running') queue(`${s.id}/${f.id}/together`);
 }
 if (['waiting', 'running'].includes(lastDrill()?.state ?? '')) queue(DRILL);
-setInterval(() => void watch(), WATCH_MINUTES * 60_000);
+setInterval(() => void round('clock'), WATCH_MINUTES * 60_000);
 setInterval(tick, 10_000);
-void watch('start'); // and once now, because this computer may have been asleep
+void round('start'); // and once now, because this computer may have been asleep

@@ -1,11 +1,11 @@
 // The desk's own diary: every time this Sprite woke, what woke it, how long it had slept, and what it did about it.
-// A Sprite that sleeps is frozen, or stopped. So a clock that ticks every few seconds shows a hole where the sleep was.
+// A Sprite that falls asleep stops its programs, or freezes them. Either way a clock that ticks every few seconds shows a hole where the sleep was.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DATA } from './store.js';
 
 export type Why = 'github' | 'box' | 'clock' | 'page' | 'start';
-export type Wake = { at: string; why: Why; /** seconds without a tick before it */ slept: number; /** a new process: it was stopped and not only frozen */ cold: boolean; did: string[] };
+export type Wake = { at: string; why: Why; /** seconds without a tick before it */ slept: number; /** this program had to start again: it was stopped and not only frozen */ restarted: boolean; did: string[] };
 const BOOK = path.join(DATA, 'diary.json');
 const TICK = path.join(DATA, 'awake.txt'); // kept on disk, so a cold start knows when the last one ended
 const HOLE = Number(process.env.SLEPT_AFTER ?? 45) * 1000;
@@ -18,15 +18,15 @@ let fresh = true; // nothing has been written since this process began
 export function woke(why: Why, now = Date.now()): boolean {
   const before = lastTick();
   const slept = before ? now - before : 0;
-  const cold = fresh;
+  const restarted = fresh;
   fresh = false;
   write(TICK, String(now));
-  if (slept < HOLE && !cold) return false;
-  write(BOOK, JSON.stringify([...diary(), { at: new Date(now).toISOString(), why, slept: Math.round(slept / 1000), cold, did: [] }].slice(-300)));
+  if (slept < HOLE && !restarted) return false;
+  write(BOOK, JSON.stringify([...diary(), { at: new Date(now).toISOString(), why, slept: Math.round(slept / 1000), restarted, did: [] }].slice(-300)));
   return true;
 }
 /** Was it asleep until just now, with nobody named for it yet? */
-export const justWoke = (now = Date.now()): boolean => !fresh && now - lastTick() >= HOLE;
+export const justWoke = (now = Date.now()): boolean => fresh || now - lastTick() >= HOLE;
 /** What it did since it last woke. */
 export function did(text: string): void {
   const all = diary();

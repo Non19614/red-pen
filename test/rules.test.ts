@@ -1,7 +1,7 @@
 // The rules Red Pen must never break, checked one by one. No browser, no keys, no AI, no cost: every address is answered here.
 import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,8 +11,10 @@ import type { Finding, Submission, Use } from '../desk/types.js';
 const DIR = mkdtempSync(path.join(tmpdir(), 'rules-'));
 Object.assign(process.env, {
   DATA_DIR: path.join(DIR, 'data'), SPENT_FILE: path.join(DIR, 'spent.json'), LIMIT_USD: '1', TEACHER_CODE: 'teacher-code-1', JUDGE_CODE: 'judge-code-22', JUDGE_PROJECTS: '3', JUDGE_EACH: '2',
-  GITHUB_URL: 'http://git', CODELOAD_URL: 'http://files', AI_BASE: 'http://ai', PINECONE_BASE: 'http://pine', BOX_BASE: 'http://box', LAB_URL: 'http://lab', LAB_RESET: 'true v20', TWIN_URL: 'http://twin', TWIN_PAUSE: '0.01', API_SOCK: path.join(DIR, 'api.sock'),
+  GITHUB_URL: 'http://git', CODELOAD_URL: 'http://files', AI_BASE: 'http://ai', PINECONE_BASE: 'http://pine', BOX_BASE: 'http://box', LAB_URL: 'http://lab', LAB_RESET: `bash ${path.join(DIR, 'wipe.sh')} v20`, LAB_COLD: `bash ${path.join(DIR, 'cold.sh')}`, TWIN_URL: 'http://twin', TWIN_PAUSE: '0.01', API_SOCK: path.join(DIR, 'api.sock'),
 });
+writeFileSync(path.join(DIR, 'wipe.sh'), `echo wipe >> ${DIR}/lab.txt\n`);
+writeFileSync(path.join(DIR, 'cold.sh'), `echo cold >> ${DIR}/lab.txt\n`);
 type Reply = (url: string, init: RequestInit) => Response | undefined;
 let reply: Reply = () => undefined;
 let asked: { url: string; body: string; connection?: string }[] = [];
@@ -288,7 +290,7 @@ describe('before and after, on two identical labs', () => {
   test('deletes the copy even when a run fails', async () => { const t = await go({ twinBreaks: true }); assert.equal(t.state, 'failed'); assert.equal(door.at(-1), '/v1/sprites/red-pen-twin/control/destroy'); });
   test('waits and tries again when Fly has no room yet', async () => { const t = await go({ forks: [402, 409] }); assert.equal(t.state, 'done'); assert.equal(door.filter((u) => u.endsWith('fork')).length, 3); });
   test('stops with a plain message when Fly refuses', async () => { const t = await go({ forks: [403] }); assert.match(t.why!, /could not make a second lab/); assert.equal(door.filter((u) => u.endsWith('fork')).length, 1); });
-  test('never keeps a connection to a lab, because a wipe would leave it dead', async () => { await go(); const calls = asked.filter((a) => /^http:\/\/(lab|twin)\//.test(a.url)); assert.ok(calls.length >= 8); assert.deepEqual([...new Set(calls.map((a) => a.connection))], ['close']); });
+  test('never keeps a connection to a lab, because a wipe would leave it dead', async () => { (await import('../desk/lab.js')).state.used = true; await go(); const calls = asked.filter((a) => /^http:\/\/(lab|twin)\//.test(a.url)); assert.ok(calls.length >= 8); assert.deepEqual([...new Set(calls.map((a) => a.connection))], ['close']); });
   test('needs two different versions', () => assert.equal(versions(finding({ looks: [{ sha: OLD, at: 'x', status: 'broken' }] })), undefined));
 });
 
@@ -576,6 +578,7 @@ describe('waking up for work', () => {
     assert.ok(!believes(push(), 'sha256=zz'));
   });
   test('believes nobody when no secret is set, or a short one', () => { assert.ok(!believes(push(), sign(push(), ''), '')); assert.ok(!believes(push(), sign(push(), 'short'), 'short')); assert.ok(!hook.hooksOn()); });
+  test('only the schedule, which knows the secret, can ask for a round', () => { assert.ok(hook.fromSchedule(key, key)); assert.ok(!hook.fromSchedule('', key)); assert.ok(!hook.fromSchedule(`${key}x`, key)); assert.ok(!hook.fromSchedule('', '')); assert.ok(!hook.fromSchedule('short', 'short')); });
   test('finds the work a push is about, and no other', () => {
     const mine = work();
     const others = [work({ id: 's2', repo: 'bola/counter-app' }), work({ id: 's3', guest: true }), work({ id: 's4', ref: 'dev' }), work({ id: 's5', box: { folder: '1', project: 'x', sha: SEEN } as Submission['box'] })];
@@ -598,24 +601,44 @@ describe('waking up for work', () => {
     diary.did('GitHub said Ada pushed a new version');
     diary.did('GitHub said Ada pushed a new version');
     const [last, first] = diary.diaryFor(t + 666_000).wakes;
-    assert.equal(last.why, 'github'); assert.equal(last.slept, 600); assert.equal(last.cold, false); assert.deepEqual(last.did, ['GitHub said Ada pushed a new version']);
-    assert.equal(first.why, 'start'); assert.equal(first.cold, true);
+    assert.equal(last.why, 'github'); assert.equal(last.slept, 600); assert.equal(last.restarted, false); assert.deepEqual(last.did, ['GitHub said Ada pushed a new version']);
+    assert.equal(first.why, 'start'); assert.equal(first.restarted, true);
     assert.deepEqual(diary.diaryFor(t + 666_000).day, { times: 2, slept: 600, start: 1, github: 1 });
   });
   test('the lease is taken before the work, again while it lasts, and not after it', async () => {
     const book = path.join(DIR, 'leases.txt');
     const script = path.join(DIR, 'lease.sh');
     writeFileSync(script, `echo taken >> ${book}\n`);
-    Object.assign(process.env, { KEEP_AWAKE: `bash ${script}`, KEEP_AWAKE_EVERY: '0.1' });
+    const given = path.join(DIR, 'given-back.txt');
+    Object.assign(process.env, { KEEP_AWAKE: `bash ${script}`, KEEP_AWAKE_EVERY: '0.1', KEEP_AWAKE_RELEASE: `touch ${given}` });
     const awake = await import('../desk/awake.js');
     const count = () => readFileSync(book, 'utf8').trim().split('\n').length;
     let atStart = 0;
     await assert.rejects(awake.heldAwake(async () => { atStart = count(); await new Promise((done) => setTimeout(done, 450)); throw new Error('the work failed'); }), /the work failed/);
     assert.equal(atStart, 1);
+    assert.ok(existsSync(given), 'the lease is given back, even when the work failed');
     await new Promise((done) => setTimeout(done, 100));
     const after = count();
     assert.ok(after >= 3, `taken ${after} times`);
     await new Promise((done) => setTimeout(done, 300));
     assert.equal(count(), after, 'nothing holds it awake once the work is over');
+  });
+});
+
+describe('a lab wiped after every student', () => {
+  const said = () => (existsSync(path.join(DIR, 'lab.txt')) ? readFileSync(path.join(DIR, 'lab.txt'), 'utf8').trim().split('\n') : []);
+  test('is put back to its clean copy and stopped cold, once, until something runs in it again', async () => {
+    const { cleanLab } = await import('../desk/reset.js');
+    const lab = await import('../desk/lab.js');
+    lab.state.used = true;
+    rmSync(path.join(DIR, 'lab.txt'), { force: true });
+    assert.ok(await cleanLab());
+    assert.deepEqual(said(), ['wipe', 'cold']);
+    assert.ok(await cleanLab());
+    assert.deepEqual(said(), ['wipe', 'cold'], 'nothing ran in it, so it is still clean');
+    reply = (u) => (u.endsWith('/project') ? json({ ok: true, files: [] }) : undefined);
+    await lab.open(new Uint8Array([1]));
+    assert.ok(await cleanLab());
+    assert.deepEqual(said(), ['wipe', 'cold', 'wipe', 'cold']);
   });
 });

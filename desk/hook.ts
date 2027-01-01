@@ -9,6 +9,8 @@ export function fromGitHub(body: Uint8Array, signature: string, secret = SECRET)
   if (secret.length < 20 || !/^sha256=[0-9a-f]{64}$/.test(signature)) return false;
   return timingSafeEqual(createHmac('sha256', secret).update(body).digest(), Buffer.from(signature.slice(7), 'hex'));
 }
+/** The desk's own schedule asks for a round. It runs on this Sprite, and reads the secret from a file here. */
+export const fromSchedule = (given: string, secret = SECRET): boolean => secret.length >= 20 && given.length === secret.length && timingSafeEqual(Buffer.from(given), Buffer.from(secret));
 /** Which student's work is this push about? It says only where to look: the version itself is read from GitHub. */
 export function pushed(body: unknown, work: Submission[]): Submission[] {
   const b = body as { repository?: { full_name?: unknown; default_branch?: unknown }; ref?: unknown; deleted?: unknown };
