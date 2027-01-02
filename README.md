@@ -119,7 +119,7 @@ More: [how it works and what I measured](HOW.md), and [what it can't do](LIMITS.
 
 ## Run the tests
 
-You need Node 22 or newer. No keys and no cost:
+You need Node 20.15 or newer. No keys and no cost:
 
 ```
 git clone https://github.com/Non19614/red-pen.git
